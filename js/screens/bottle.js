@@ -14,6 +14,7 @@ import {
   normaliseBinCode, freeSpace, slotFor, placeWords, suggestBins,
 } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
+import { starsHtml, day } from './ratings.js';
 
 const inCellar = s => s.location === 'Cellar';
 const inStorage = s => s.location === 'Reserves' || s.location === 'En Barrique';
@@ -95,10 +96,22 @@ function draw(wineId) {
     ${cellar.length ? `<h2>In the cellar: ${esc(bottles(sumQty(cellar)))}</h2>${list(cellar)}` : '<h2>None in the cellar</h2>'}
     ${elsewhere.length ? `<h2>Elsewhere: ${esc(bottles(sumQty(elsewhere)))}</h2>${list(elsewhere)}` : ''}`;
 
+  // Past ratings of this wine (from the copy of the drinking history kept on the device).
+  const rated = store.cachedDrinks()
+    .filter(d => d.wine_id === wineId && Number(d.rating) >= 1)
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .slice(0, 5);
+  const ratings = rated.length ? `
+    <h2>Your ratings</h2>
+    <ul class="bin-list">${rated.map(d => `
+      <li><span class="stars-line">${starsHtml(d.rating)}</span><br><span class="quiet">${esc(d.user || '')}, ${esc(day(d.timestamp))}</span></li>`).join('')}
+    </ul>` : '';
+
   show(`
     ${header()}
     ${about}
     ${where}
+    ${ratings}
     <div id="flow">${flowHtml(wine, rows)}</div>
   `);
   bindBack();

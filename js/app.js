@@ -18,6 +18,10 @@ import { binsScreen } from './screens/bins.js';
 import { elsewhereScreen } from './screens/elsewhere.js';
 import { historyScreen } from './screens/history.js';
 import { addScreen } from './screens/add.js';
+import { ratingsScreen } from './screens/ratings.js';
+import { yearScreen } from './screens/year.js';
+import { printScreen } from './screens/print.js';
+import { fetchDrinks } from './store.js';
 
 /** Shared by all screens. */
 export const app = {
@@ -56,6 +60,9 @@ const routes = [
   [/^#\/elsewhere$/,    () => elsewhereScreen()],
   [/^#\/history$/,      () => historyScreen()],
   [/^#\/add$/,          () => addScreen()],
+  [/^#\/ratings$/,      () => ratingsScreen()],
+  [/^#\/year$/,         () => yearScreen()],
+  [/^#\/print$/,        () => printScreen()],
   [/^#\/bin\/(\w+)$/,   m => binScreen(m[1])],
 ];
 
@@ -97,6 +104,7 @@ export async function refresh() {
   updateStatus();
   try {
     setState(await store.fetchState());
+    fetchDrinks();     // keeps the device's copy of past ratings fresh (for each wine's "Your ratings")
   } catch (err) {
     app.refreshError = err.message;
     if (err.kind === 'key') {

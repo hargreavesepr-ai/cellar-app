@@ -177,7 +177,7 @@ Use: `"<bin> – <height word>, <wall words>"`.
 
 | Action | What changes |
 | --- | --- |
-| **Drunk** | Stock qty − n. Optional 1–5 rating and note, asked *after* the confirmation and skippable. |
+| **Drunk** | Stock qty − n. Optional 1–5 star rating, asked *after* the confirmation and skippable. No written notes (Eric decided, 1 Dec 2026). |
 | **Gave away** | As drunk, but logged as `gave_away`. |
 | **Moved to bin…** | Take n from the old row; add to the wine's row in the new bin, or create one. |
 | **Arrived in cellar** | From a Reserves or En Barrique row into a bin, using the bin suggestion. |

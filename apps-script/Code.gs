@@ -2,6 +2,7 @@
  * Cellar app – the API (Google Apps Script, bound to the Cellar Google Sheet).
  *
  *   GET  ?action=state&key=...        → wines, stock, bins, settings, last 100 log rows
+ *   GET  ?action=drinks&key=...       → every bottle drunk or given away (for notes and yearly totals)
  *   POST {key, user, action, ...}      → one change per call, replies with the new state
  *
  * POST actions:
@@ -42,6 +43,9 @@ function doGet(e) {
     checkKey_(params.key);
     if (params.action === 'state') {
       return json_({ ok: true, state: readState_() });
+    }
+    if (params.action === 'drinks') {
+      return json_({ ok: true, drinks: readDrinks_() });
     }
     throw new Error('Unknown action: ' + params.action);
   } catch (err) {
@@ -354,6 +358,16 @@ function readState_() {
     log: strip(table_('Log').rows.slice(-LOG_ROWS_SENT).reverse()), // newest first
     serverTime: new Date().toISOString(),
   };
+}
+
+/** Every bottle drunk or given away that wasn't undone, oldest first, with ratings and notes. */
+function readDrinks_() {
+  return table_('Log').rows
+    .filter(r => (r.action === 'drunk' || r.action === 'gave_away') && !isTrue_(r.undone))
+    .map(r => ({
+      log_id: r.log_id, timestamp: r.timestamp, user: r.user, action: r.action, wine_id: r.wine_id,
+      qty: r.qty, from_bin: r.from_bin, rating: r.rating, note: r.note,
+    }));
 }
 
 /**

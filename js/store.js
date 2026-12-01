@@ -48,6 +48,30 @@ function saveState(state) {
   localStorage.setItem(KEYS.savedAt, new Date().toISOString());
 }
 
+// ---------- Drinking history (Phase 5) ----------
+
+/**
+ * Every bottle drunk or given away, from the server, kept on the device too.
+ * Returns { drinks, error }: if the server can't be reached, the last copy and a sentence.
+ */
+export async function fetchDrinks() {
+  const cached = (() => { try { return JSON.parse(localStorage.getItem('cellar.drinks') || 'null'); } catch { return null; } })();
+  try {
+    const data = await request(`${API_URL}?action=drinks&key=${encodeURIComponent(getKey())}`, undefined, false);
+    localStorage.setItem('cellar.drinks', JSON.stringify(data.drinks));
+    return { drinks: data.drinks, error: '' };
+  } catch (err) {
+    const error = /Unknown action/.test(err.message)
+      ? 'This needs the latest Apps Script. Ask Eric to update it.'
+      : err.message;
+    return { drinks: cached || [], error };
+  }
+}
+
+export function cachedDrinks() {
+  try { return JSON.parse(localStorage.getItem('cellar.drinks') || 'null') || []; } catch { return []; }
+}
+
 // ---------- Errors ----------
 
 /**

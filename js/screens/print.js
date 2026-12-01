@@ -1,0 +1,63 @@
+// Print the walls: each wall laid out like the drawing, with every wine and count in each bin.
+// One wall per A4 landscape page, for pinning up in the wine room or checking a stocktake.
+// (Not a label to scan: there are no QR codes anywhere.)
+
+import { app } from '../app.js';
+import { binContents, binGridPlace, freeSpace, binCategory, wineTitle, CATEGORY_WORDS } from '../rules.js';
+import { esc, show, on, topBar } from '../ui.js';
+
+const WALLS = [
+  { wall: 'Left', title: 'Left wall', note: 'The door is on the left of this page.', rows: 'ABCDEF' },
+  { wall: 'End', title: 'End wall', note: 'Facing you as you walk in.', rows: 'ABCDEF' },
+  { wall: 'Right', title: 'Right wall', note: 'Under the worktop. The door is on the right of this page.', rows: 'EF' },
+];
+
+export function printScreen() {
+  const data = app.data;
+  const printed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  const walls = WALLS.map(w => {
+    const bins = data.bins.filter(b => b.wall === w.wall);
+    const cols = [...new Set(bins.map(b => Number(b.col)))].sort((a, b) => a - b);
+    const skip = 'ABCDEF'.indexOf(w.rows[0]);
+    const cells = bins.map(bin => {
+      const p = binGridPlace(bin);
+      const c0 = cols.indexOf(p.col) + 2;
+      const c1 = cols.indexOf(Math.min(p.colEnd, cols[cols.length - 1])) + 3;
+      const contents = binContents(bin.bin, data);
+      const total = contents.reduce((t, x) => t + Number(x.row.qty), 0);
+      const free = freeSpace(bin.bin, data);
+      const cat = binCategory(bin.bin, data) || 'unknown';
+      return `
+        <div class="print-bin cat-${cat}" style="grid-row:${p.row - skip} / ${p.rowEnd - skip + 1};grid-column:${c0} / ${c1}">
+          <div class="print-bin-head"><strong>${esc(bin.bin)}</strong>
+            <span>${total} ${total === 1 ? 'bottle' : 'bottles'}${free > 0 ? ` · ${free} free` : ' · full'}</span></div>
+          <ul>${contents.map(({ row, wine }) => `<li>${esc(wineTitle(wine))} <b>×${esc(row.qty)}</b></li>`).join('')}</ul>
+        </div>`;
+    }).join('');
+    const rowLabels = [...w.rows].map((r, i) => `<div class="print-row" style="grid-row:${i + 1};grid-column:1">${r}</div>`).join('');
+    return `
+      <section class="print-wall">
+        <h2>${esc(w.title)}</h2>
+        <p class="quiet">${esc(w.note)} Printed ${esc(printed)}.</p>
+        <div class="print-grid" style="grid-template-columns: 1.5em repeat(${cols.length}, minmax(0, 1fr))">
+          ${rowLabels}${cells}
+        </div>
+      </section>`;
+  }).join('');
+
+  show(`
+    <div class="no-print">
+      ${topBar('Print the walls', '#/menu')}
+      <p>Each wall prints on its own landscape page, with every wine and how many are in each bin.</p>
+      <button class="btn btn-primary js-print">Print</button>
+      <p class="quiet">On an iPhone or iPad this opens the share sheet's Print, where you can also save it as a PDF.</p>
+    </div>
+    <div class="print-legend">
+      ${['soon', 'well', 'notready', 'empty'].map(c => `<span class="legend-item"><span class="swatch cat-${c}"></span>${CATEGORY_WORDS[c]}</span>`).join('')}
+    </div>
+    ${walls}
+  `, { wide: true });
+
+  on('.js-print', () => window.print());
+}

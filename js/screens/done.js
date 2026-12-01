@@ -1,12 +1,10 @@
 // After every change: a plain sentence saying what happened, a big Undo button,
-// and (for a bottle that was drunk) an optional, skippable 1–5 rating.
+// and (for a bottle that was drunk) an optional star rating: one tap saves it.
 
 import { app, setState } from '../app.js';
 import * as store from '../store.js';
-import { wineTitle, bottles } from '../rules.js';
+import { wineTitle, bottles, stars, RATING_WORDS } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
-
-const RATING_WORDS = { 1: 'Poor', 2: 'All right', 3: 'Good', 4: 'Very good', 5: 'Superb' };
 
 export function doneScreen() {
   const last = app.last;
@@ -24,19 +22,17 @@ export function doneScreen() {
 
     ${showRating ? `
       <section class="step">
-        <h2>How was it? <span class="quiet">(you can skip this)</span></h2>
+        <h2>How was it? <span class="quiet">(tap the stars, or skip)</span></h2>
         <div class="ratings">
-          ${[1, 2, 3, 4, 5].map(n => `
-            <button class="btn btn-rating ${last.rating === n ? 'is-on' : ''}" data-rating="${n}" aria-pressed="${last.rating === n}">
-              ${n} – ${RATING_WORDS[n]}
+          ${[5, 4, 3, 2, 1].map(n => `
+            <button class="btn btn-rating" data-rating="${n}" aria-label="${n} stars, ${RATING_WORDS[n]}">
+              <span class="rating-stars" aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>
+              <span>${RATING_WORDS[n]}</span>
             </button>`).join('')}
         </div>
-        <label class="field-label" for="rating-note">A note (optional)</label>
-        <textarea id="rating-note" class="note" rows="3">${esc(last.note || '')}</textarea>
-        <button class="btn btn-go js-rate" ${last.rating ? '' : 'disabled'}>Save rating</button>
         <button class="btn btn-secondary js-skip">Skip</button>
       </section>` : ''}
-    ${last.rated ? `<p class="quiet">Rating saved: ${last.rating} – ${RATING_WORDS[last.rating]}.</p>` : ''}
+    ${last.rated ? `<p class="rated">Rated ${esc(stars(last.rating))}</p>` : ''}
 
     <div class="actions">
       <a class="btn btn-primary" href="#/">Back to home</a>
@@ -58,17 +54,13 @@ export function doneScreen() {
     doneScreen();
   });
 
-  on('[data-rating]', e => {
-    last.note = document.getElementById('rating-note').value;
-    last.rating = Number(e.currentTarget.dataset.rating);
-    doneScreen();
-  });
-
-  on('.js-rate', async e => {
-    last.note = document.getElementById('rating-note').value;
-    const restore = busyButton(e.currentTarget);
+  // One tap on the stars saves the rating.
+  on('[data-rating]', async e => {
+    const rating = Number(e.currentTarget.dataset.rating);
+    const restore = busyButton(e.currentTarget, 'Saving…');
     try {
-      const reply = await store.send('rate', { log_id: last.log_id, rating: last.rating, note: last.note });
+      const reply = await store.send('rate', { log_id: last.log_id, rating });
+      last.rating = rating;
       setState(reply.state);
       last.rated = true;
       last.error = '';

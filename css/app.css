@@ -338,7 +338,11 @@ p  { margin: 10px 0; }
 /* ---------- Done: rating ---------- */
 
 .ratings { display: grid; gap: 10px; }
-.btn-rating { justify-content: flex-start; color: var(--text); }
+.btn-rating { justify-content: flex-start; gap: 14px; color: var(--text); }
+.rating-stars { color: var(--gold); font-size: 1.3rem; letter-spacing: 2px; min-width: 6.2em; }
+.rated { font-size: 1.09rem; font-weight: 600; }
+.stars-line { color: var(--text); font-weight: 600; }
+.stars-line .s { color: var(--gold); letter-spacing: 1px; }
 .btn-rating.is-on { background: var(--wine); border-color: var(--wine); color: #fff; }
 .note {
   width: 100%;
@@ -502,6 +506,51 @@ select.search { appearance: none; -webkit-appearance: none; background-image: no
   box-shadow: var(--shadow-lift);
 }
 .bin-panel .card { box-shadow: none; border: 1px solid var(--line); }
+
+/* ---------- This year (Phase 5) ---------- */
+
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin: 16px 0; }
+.stat {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 14px 16px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow);
+}
+.stat-number { font-family: var(--serif); font-size: 1.8rem; font-weight: 700; color: var(--wine); line-height: 1.1; font-variant-numeric: lining-nums; }
+.bars { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: 2.6em 1fr 2em; align-items: center; gap: 10px; }
+.bar-label { color: var(--quiet); }
+.bar-track { height: 0.9rem; border-radius: 999px; background: var(--bg-deep); overflow: hidden; }
+.bar { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8c2735, var(--wine)); }
+.bar-value { text-align: right; font-weight: 700; }
+
+/* ---------- Print the walls (Phase 5) ---------- */
+
+.print-wall { margin: 28px 0; }
+.print-grid { display: grid; gap: 4px; }
+.print-row { display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-weight: 700; color: var(--quiet); }
+.print-bin {
+  min-width: 0; padding: 6px 8px;
+  border: 1px solid #bbb; border-left: 5px solid var(--cat-line);
+  border-radius: 6px; background: #fff;
+  font-size: 0.68rem; line-height: 1.25;
+}
+.print-bin-head { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+.print-bin-head strong { font-family: var(--serif); font-size: 0.95rem; }
+.print-bin ul { list-style: none; margin: 0; padding: 0; }
+.print-bin li { break-inside: avoid; }
+.print-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; font-size: 0.91rem; }
+
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  html { font-size: 13px !important; }
+  body { background: #fff; }
+  body::before, .no-print { display: none !important; }
+  .page { max-width: none; padding: 0; }
+  .print-wall { margin: 0; break-after: page; }
+  .print-wall:last-child { break-after: auto; }
+  .print-wall h2 { margin: 0 0 2px; }
+  .print-bin { font-size: 8.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }

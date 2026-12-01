@@ -350,3 +350,13 @@ export function placeWords(row, data) {
     default: return row.location;
   }
 }
+
+// ---------- Star ratings (Phase 5) ----------
+
+export const RATING_WORDS = { 1: 'Poor', 2: 'All right', 3: 'Good', 4: 'Very good', 5: 'Superb' };
+
+/** "★★★★☆ Very good" – always stars and words together. */
+export function stars(n) {
+  const r = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+  return `${'★'.repeat(r)}${'☆'.repeat(5 - r)} ${RATING_WORDS[r] || ''}`.trim();
+}
