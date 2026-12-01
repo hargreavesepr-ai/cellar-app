@@ -1,7 +1,7 @@
 // "Show as list": every bin, wall by wall, in the order you walk past them.
 
 import { app } from '../app.js';
-import { binContents, binCategory, freeSpace, describeBin, bottles, CATEGORY_WORDS } from '../rules.js';
+import { binContents, binCategory, freeSpace, describeBin, bottles, binPos, CATEGORY_WORDS } from '../rules.js';
 import { esc, show, on, go, topBar } from '../ui.js';
 
 const WALLS = [
@@ -15,9 +15,12 @@ export function binsScreen() {
   const sections = WALLS.map(([wall, title]) => {
     const bins = data.bins
       .filter(b => b.wall === wall)
-      .sort((a, b) => wall === 'Right'
-        ? Number(b.col) - Number(a.col) || a.row.localeCompare(b.row)    // nearest the door first
-        : Number(a.col) - Number(b.col) || a.row.localeCompare(b.row));
+      .sort((a, b) => {
+        const pa = binPos(a), pb = binPos(b);
+        return wall === 'Right'
+          ? pb.col - pa.col || pa.rowIdx - pb.rowIdx                     // nearest the door first
+          : pa.col - pb.col || pa.rowIdx - pb.rowIdx;
+      });
     const cards = bins.map(bin => {
       const count = binContents(bin.bin, data).reduce((t, x) => t + Number(x.row.qty), 0);
       const free = freeSpace(bin.bin, data);

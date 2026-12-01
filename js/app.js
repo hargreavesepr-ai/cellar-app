@@ -21,6 +21,7 @@ import { addScreen } from './screens/add.js';
 import { ratingsScreen } from './screens/ratings.js';
 import { yearScreen } from './screens/year.js';
 import { printScreen } from './screens/print.js';
+import { summaryScreen } from './screens/summary.js';
 import { fetchDrinks } from './store.js';
 
 /** Shared by all screens. */
@@ -63,7 +64,8 @@ const routes = [
   [/^#\/ratings$/,      () => ratingsScreen()],
   [/^#\/year$/,         () => yearScreen()],
   [/^#\/print$/,        () => printScreen()],
-  [/^#\/bin\/(\w+)$/,   m => binScreen(m[1])],
+  [/^#\/summary$/,      () => summaryScreen()],
+  [/^#\/bin\/([\w-]+)$/, m => binScreen(m[1])],
 ];
 
 export function currentRoute() {

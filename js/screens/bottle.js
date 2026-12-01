@@ -11,7 +11,7 @@ import { app, setState } from '../app.js';
 import * as store from '../store.js';
 import {
   wineTitle, wineByline, readinessCode, READINESS_WORDS, describeBin, sumQty, bottles,
-  normaliseBinCode, freeSpace, slotFor, placeWords, suggestBins,
+  normaliseBinCode, binExample, newStyleCodes, freeSpace, slotFor, placeWords, suggestBins,
 } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
 import { starsHtml, day } from './ratings.js';
@@ -207,7 +207,7 @@ function flowHtml(wine, rows) {
             </button>`).join('')}` : ''}
         ${flow.action === 'arrived' && !suggestions.length ? `<p class="quiet">No ${esc(wine.group)} bin has room for ${flow.qty === 1 ? 'it' : 'them'} – choose one on the map.</p>` : ''}
         <button class="btn btn-primary btn-huge js-pick-map">Choose on the map</button>
-        <label class="field-label" for="to-bin">Or type the bin code, for example D4</label>
+        <label class="field-label" for="to-bin">Or type the bin code, for example ${binExample(app.data.bins)}</label>
         <input id="to-bin" class="search bin-input" type="text" autocomplete="off" autocorrect="off"
                autocapitalize="characters" spellcheck="false" maxlength="4" enterkeyhint="done"
                value="${esc(flow.toBin)}">
@@ -291,9 +291,12 @@ function bindFlow(wine, rows) {
     flow.toBin = typed.trim().toUpperCase();
     const code = normaliseBinCode(typed, app.data.bins);
     if (!code) {
-      flow.error = typed.trim()
-        ? `There's no bin called "${typed.trim()}". Bins look like C4 or E10.`
-        : 'Type the bin code first, for example D4.';
+      const ex = binExample(app.data.bins);
+      flow.error = !typed.trim()
+        ? `Type the bin code first, for example ${ex}.`
+        : newStyleCodes(app.data.bins) && !typed.includes('-')
+          ? `Bin codes have a dash now: type it like ${ex}.`
+          : `There's no bin called "${typed.trim()}". Bin codes look like ${ex}.`;
       redraw(); focusBinInput(); return;
     }
     flow.toBin = code;

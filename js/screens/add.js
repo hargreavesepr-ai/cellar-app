@@ -3,7 +3,7 @@
 
 import { app, setState } from '../app.js';
 import * as store from '../store.js';
-import { wineTitle, wineByline, plain, suggestBins, describeBin, normaliseBinCode, bottles } from '../rules.js';
+import { wineTitle, wineByline, plain, suggestBins, describeBin, normaliseBinCode, binExample, newStyleCodes, bottles } from '../rules.js';
 import { esc, show, on, go, topBar, busyButton, messageBox } from '../ui.js';
 
 const BOTTLES = [   // [label, size_cl, shape]
@@ -197,7 +197,10 @@ function whereStep() {
     if (draft.location === 'Cellar') {
       const code = normaliseBinCode(draft.bin, app.data.bins);
       if (!code) {
-        draft.error = draft.bin ? `There's no bin called "${draft.bin}".` : 'Choose or type a bin first.';
+        const ex = binExample(app.data.bins);
+        draft.error = !draft.bin ? 'Choose or type a bin first.'
+          : newStyleCodes(app.data.bins) && !draft.bin.includes('-') ? `Bin codes have a dash now: type it like ${ex}.`
+          : `There's no bin called "${draft.bin}". Bin codes look like ${ex}.`;
         addScreen();
         return;
       }

@@ -8,12 +8,11 @@
 
 import { app } from '../app.js';
 import {
-  binContents, binCategory, binGridPlace, freeSpace, usedSpace, describeBin, wineTitle, wineByline, bottles,
+  binContents, binCategory, binGridPlace, binPos, colLetter, oldCode, newStyleCodes, freeSpace, usedSpace, describeBin, wineTitle, wineByline, bottles,
   drinkCategory, CATEGORY_WORDS,
 } from '../rules.js';
 import { esc, show, on, go, unionRect, reduceMotion } from '../ui.js';
 
-const ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 /** The wall views. On a narrow screen the long left wall is shown in two halves so the tiles stay big. */
 function wallViews(split) {
@@ -34,7 +33,7 @@ function wallViews(split) {
 function viewForBin(code, views) {
   const bin = app.data.binsByCode[code];
   if (!bin) return views[0];
-  return views.find(v => v.wall === bin.wall && v.cols.includes(Number(bin.col))) || views[0];
+  return views.find(v => v.wall === bin.wall && v.cols.includes(binPos(bin).col)) || views[0];
 }
 
 /** The wall views for the screen as it is now (the 3D room uses this to frame the same bins). */
@@ -141,17 +140,24 @@ function leaveForRoom(view) {
   go('#/room');
 }
 
-/** One wall as a grid: a narrow column of row letters, then the bins. */
+/**
+ * One wall as a grid: column letters across the top, row numbers down the side, then the bins.
+ * Bin "D-3" is in column D, row 3.
+ */
 function wallHtml(view, pick) {
   const data = app.data;
   const first = view.cols[0];
-  const bins = data.bins.filter(b => b.wall === view.wall && view.cols.includes(Number(b.col)));
+  const bins = data.bins.filter(b => b.wall === view.wall && view.cols.includes(binPos(b).col));
 
-  // Under the worktop there are only rows E and F, so only those are drawn.
-  const rows = view.worktop ? ['E', 'F'] : ROWS;
-  const skip = ROWS.indexOf(rows[0]);
+  // Under the worktop there are only rows 5 and 6, so only those are drawn.
+  const rows = view.worktop ? [5, 6] : [1, 2, 3, 4, 5, 6];
+  const skip = rows[0] - 1;
+  // Labels match the codes: "D-3" style (letters across, numbers down) once the Sheet is renamed.
+  const renamed = newStyleCodes(data.bins);
   const rowLabels = rows.map((r, i) => `
-    <div class="row-label" style="grid-row:${i + 1};grid-column:1">${r}</div>`).join('');
+    <div class="row-label" style="grid-row:${i + 2};grid-column:1">${renamed ? r : 'ABCDEF'[r - 1]}</div>`).join('');
+  const colLabels = view.cols.map((c, i) => `
+    <div class="col-label" style="grid-row:1;grid-column:${i + 2}">${renamed ? colLetter(c) : c}</div>`).join('');
 
   const worktop = view.worktop ? `<div class="worktop">Worktop – the bins are underneath</div>` : '';
 
@@ -159,7 +165,7 @@ function wallHtml(view, pick) {
     const p = binGridPlace(bin);
     const colStart = p.col - first + 2;
     const colEnd = Math.min(p.colEnd, view.cols[view.cols.length - 1]) - first + 3;
-    return `<div class="tile-cell" style="grid-row:${p.row - skip} / ${p.rowEnd - skip + 1};grid-column:${colStart} / ${colEnd}">
+    return `<div class="tile-cell" style="grid-row:${p.row - skip + 1} / ${p.rowEnd - skip + 2};grid-column:${colStart} / ${colEnd}">
               ${tileHtml(bin, pick)}
             </div>`;
   }).join('');
@@ -170,8 +176,8 @@ function wallHtml(view, pick) {
 
   return `
     ${worktop}
-    <div class="wall" style="grid-template-columns: 1.3em repeat(${view.cols.length}, minmax(0, 1fr));grid-template-rows: repeat(${rows.length}, minmax(112px, auto))">
-      ${rowLabels}${tiles}
+    <div class="wall" style="grid-template-columns: 1.3em repeat(${view.cols.length}, minmax(0, 1fr));grid-template-rows: auto repeat(${rows.length}, minmax(112px, auto))">
+      ${colLabels}${rowLabels}${tiles}
     </div>
     ${door}`;
 }
@@ -220,7 +226,7 @@ function legendHtml() {
     <div class="legend">
       ${['soon', 'well', 'notready', 'empty'].map(c =>
         `<span class="legend-item"><span class="swatch cat-${c}"></span>${CATEGORY_WORDS[c]}</span>`).join('')}
-      <span class="legend-item">Numbers are bottles. Row A is the top, F the floor. Tap a bin to see its wines.</span>
+      <span class="legend-item">Numbers in a bin are bottles. ${newStyleCodes(app.data.bins) ? 'Columns are letters, rows are numbers: row 1 is the top, 6 the floor.' : 'Row A is the top, F the floor.'} Tap a bin to see its wines.</span>
     </div>`;
 }
 
@@ -253,6 +259,7 @@ export function binDetailsHtml(code) {
 
   return `
     <h2 class="bin-title">${esc(describeBin(code, data.binsByCode))}</h2>
+    ${newStyleCodes(data.bins) ? `<p class="quiet">Was ${esc(oldCode(bin))} before the bins were renamed.</p>` : ''}
     <p><strong>${count ? esc(bottles(count)) : 'Empty'}</strong> · ${esc(space)}</p>
     ${bin.note ? `<p class="quiet">${esc(bin.note)}</p>` : ''}
     <div class="cards">${list || '<p class="quiet">Nothing in this bin.</p>'}</div>`;

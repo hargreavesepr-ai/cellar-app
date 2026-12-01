@@ -9,6 +9,8 @@
 // Only the room's measurements are written here (from the Spiral Cellars drawing
 // and the photo from the door).
 
+import { binGridPlace } from './rules.js';
+
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
 // ---------- Measurements, in metres ----------
@@ -33,8 +35,6 @@ const ROOM = {
   },
   door: { x0: 0.54, x1: 1.34, height: 2.0 },
 };
-
-const ROWS = 'ABCDEF';
 
 // Looking from the door towards the end wall, three.js puts larger x on the screen's LEFT.
 // The measurements above run from the left wall, so X() flips them across the room.
@@ -376,12 +376,9 @@ function addRoomShell(T, scene, pickables) {
 
 /** Where a bin sits: centre, width, height and which way it faces. */
 function binBox(bin) {
-  const rowTop = ROWS.indexOf(bin.row);
-  let rowBottom = rowTop;
-  let colEnd = Number(bin.col);
-  const span = String(bin.spans || '').match(/^([A-F])(\d+)\s*[–-]\s*([A-F])(\d+)$/);
-  if (span) { rowBottom = ROWS.indexOf(span[3]); colEnd = Number(span[4]); }
-  const col = Number(bin.col);
+  const p = binGridPlace(bin);                       // rows 1 (top) to 6, columns 1 to 12
+  const rowTop = p.row - 1, rowBottom = p.rowEnd - 1;
+  const col = p.col, colEnd = p.colEnd;
 
   const yBottom = ROOM.plinth + (5 - rowBottom) * ROOM.rowHeight;
   const height = (rowBottom - rowTop + 1) * ROOM.rowHeight;
@@ -396,7 +393,7 @@ function binBox(bin) {
   }
   if (bin.wall === 'End') {
     const e = ROOM.end;
-    const corner = rowTop >= 4;                       // rows E and F: the corner bins
+    const corner = rowTop >= 4;                       // rows 5 and 6: the corner bins
     const x0 = corner ? e.cornerX0 + (col - 7) * e.cornerWidth : e.x0 + (col - 7) * e.colWidth;
     const width = (colEnd - col + 1) * (corner ? e.cornerWidth : e.colWidth);
     return { centre: [X(x0 + width / 2), y, e.face + D / 2], width, height, rotY: Math.PI };

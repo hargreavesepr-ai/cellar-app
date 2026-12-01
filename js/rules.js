@@ -76,7 +76,7 @@ function ordinal(n) {
 
 export function wallWords(bin, full = true) {
   switch (bin.wall) {
-    case 'Left':  return full ? `left wall, ${ordinal(Number(bin.col))} bin from the door` : 'left wall';
+    case 'Left':  return full ? `left wall, ${ordinal(binPos(bin).col)} bin from the door` : 'left wall';
     case 'End':   return full ? 'end wall, facing you' : 'end wall';
     case 'Right': return full ? 'right wall, under the worktop' : 'right wall';
     default:      return '';
@@ -91,24 +91,90 @@ export function describeBin(code, binsByCode, full = true) {
   return parts.length ? `${code} – ${parts.join(', ')}` : code;
 }
 
+// ---------- Bin codes ----------
+//
+// Bin codes are column letter, dash, row number: "D-3" is the 4th column along, 3rd row down.
+// (Until the Sheet is renamed they're the old row letter + column number, "C4" for the same bin;
+// everything here understands both, so the app works before and after the rename.)
+//
+// The Bins tab's `row` and `col` say where a bin is. New style: row 1–6 (top to floor) and
+// col A–L. Old style: row A–F and col 1–12. binPos() reads either.
+
+const COLS = 'ABCDEFGHIJKL';
+const OLD_ROWS = 'ABCDEF';
+
+/** Where a bin is: rowIdx 0 (top) to 5 (floor), col 1 to 12 (walking order from the door). */
+export function binPos(bin) {
+  const r = String(bin.row ?? '').trim().toUpperCase();
+  const c = String(bin.col ?? '').trim().toUpperCase();
+  return {
+    rowIdx: /^[A-F]$/.test(r) ? OLD_ROWS.indexOf(r) : Number(r) - 1,
+    col: /^[A-L]$/.test(c) ? COLS.indexOf(c) + 1 : Number(c),
+  };
+}
+
+/** Whether the Sheet has been renamed to the "D-3" style. */
+export const newStyleCodes = bins => bins.some(b => String(b.bin).includes('-'));
+
+/** The letter for a column: 4 → "D". */
+export const colLetter = col => COLS[col - 1] || '';
+
+/** A bin's old-style code, for "(was C4)" while everyone gets used to the new ones. */
+export function oldCode(bin) {
+  const { rowIdx, col } = binPos(bin);
+  return `${OLD_ROWS[rowIdx]}${col}`;
+}
+
+/** Reads a code in either style into a position, or null. Old style only while the Sheet still uses it. */
+function parseCode(code, allowOld) {
+  let m = code.match(/^([A-L])-(\d)$/);
+  if (m) return { col: COLS.indexOf(m[1]) + 1, rowIdx: Number(m[2]) - 1 };
+  if (allowOld) {
+    m = code.match(/^([A-F])(\d{1,2})$/);
+    if (m) return { rowIdx: OLD_ROWS.indexOf(m[1]), col: Number(m[2]) };
+  }
+  return null;
+}
+
+/** Where a bin's "spans" ends, e.g. "G-2–H-3" (or the old "B7–C8") → its bottom-right position. */
+function spanEnd(spans) {
+  const parts = String(spans || '').split(/\s*–\s*|\s+to\s+/i);
+  if (parts.length !== 2) return null;
+  const last = parts[1].trim().toUpperCase();
+  return parseCode(last, !last.includes('-'));
+}
+
+/** Grid place of a bin on its wall, 1-based: rows 1 (top) to 6, columns 1 to 12. Spans make it bigger. */
+export function binGridPlace(bin) {
+  const { rowIdx, col } = binPos(bin);
+  const place = { row: rowIdx + 1, col, rowEnd: rowIdx + 1, colEnd: col };
+  const end = spanEnd(bin.spans);
+  if (end) { place.rowEnd = end.rowIdx + 1; place.colEnd = end.col; }
+  return place;
+}
+
+/** An example code to show in messages: "D-3" (or "C4" before the rename). */
+export const binExample = bins => (newStyleCodes(bins) ? 'D-3' : 'C4');
+
 /**
- * Turns what someone typed into a real bin code: " c4 " → "C4".
- * B7 is a display panel covering B7–C8, so C7, B8 and C8 all mean B7; D8 means D7.
- * Returns '' if there is no such bin.
+ * Turns what someone typed into a real bin code: " d - 3 " → "D-3".
+ * The display panel G-2 covers G-2 to H-3, so H-2, G-3 and H-3 all mean G-2.
+ * Returns '' if there is no such bin. Once the Sheet uses "D-3" codes, the dash is required,
+ * so an old-style "C4" is never quietly taken to mean a different bin.
  */
 export function normaliseBinCode(typed, bins) {
-  const code = String(typed || '').replace(/\s+/g, '').toUpperCase();
+  const code = String(typed || '').trim()
+    .replace(/^([A-Za-z])\s+(\d)$/, '$1-$2')         // "d 3" → "d-3": a space works as the dash
+    .replace(/\s+/g, '').replace(/[–—]/g, '-').toUpperCase();
   if (!code) return '';
-  if (bins.some(b => b.bin === code)) return code;
-  const m = code.match(/^([A-F])(\d{1,2})$/);
-  if (!m) return '';
-  for (const b of bins) {
-    const span = String(b.spans || '').match(/^([A-F])(\d+)\s*[–-]\s*([A-F])(\d+)$/);
-    if (!span) continue;
-    const [, r1, c1, r2, c2] = span;
-    if (m[1] >= r1 && m[1] <= r2 && Number(m[2]) >= Number(c1) && Number(m[2]) <= Number(c2)) return b.bin;
-  }
-  return '';
+  if (bins.some(b => String(b.bin).toUpperCase() === code)) return bins.find(b => String(b.bin).toUpperCase() === code).bin;
+  const pos = parseCode(code, !newStyleCodes(bins));
+  if (!pos) return '';
+  const hit = bins.find(b => {
+    const p = binGridPlace(b);
+    return pos.rowIdx + 1 >= p.row && pos.rowIdx + 1 <= p.rowEnd && pos.col >= p.col && pos.col <= p.colEnd;
+  });
+  return hit ? hit.bin : '';
 }
 
 /** Bin space used, in standard bottles: Σ qty × slot_<shape>. */
@@ -305,17 +371,6 @@ export function binCategory(binCode, data) {
   return best;
 }
 
-/** Grid position of a bin on its wall: rows A–F are 1–6; "spans" such as B7–C8 make it bigger. */
-export function binGridPlace(bin) {
-  const rowNum = r => 'ABCDEF'.indexOf(r) + 1;
-  const place = { row: rowNum(bin.row), col: Number(bin.col), rowEnd: rowNum(bin.row), colEnd: Number(bin.col) };
-  const span = String(bin.spans || '').match(/^([A-F])(\d+)\s*[–-]\s*([A-F])(\d+)$/);
-  if (span) {
-    place.rowEnd = rowNum(span[3]);
-    place.colEnd = Number(span[4]);
-  }
-  return place;
-}
 
 // ---------- Suggesting a bin for bottles arriving in the cellar (Phase 4) ----------
 
@@ -327,14 +382,15 @@ export function binGridPlace(bin) {
  */
 export function suggestBins(wine, qty, data, exclude = '') {
   const needed = qty * slotFor(wine, data.settings);
-  const rows = readinessCode(wine, data.settings) === 'T' ? 'FAEBCD' : 'CDBEAF';
+  // rows top (0) to floor (5): ready → 3rd, 4th, then 2nd, 5th; not ready → floor, top, then 5th, 2nd
+  const rows = readinessCode(wine, data.settings) === 'T' ? [5, 0, 4, 1, 2, 3] : [2, 3, 1, 4, 0, 5];
   const groups = b => String(b.default_group || '').split('/').map(s => s.trim());
   const holds = b => cellarRows(wine.wine_id, data).some(s => s.bin === b.bin);
   return data.bins
     .filter(b => b.bin !== exclude && groups(b).includes(wine.group) && freeSpace(b.bin, data) >= needed)
     .sort((a, b) =>
       holds(b) - holds(a) ||
-      rows.indexOf(a.row) - rows.indexOf(b.row) ||
+      rows.indexOf(binPos(a).rowIdx) - rows.indexOf(binPos(b).rowIdx) ||
       freeSpace(b.bin, data) - freeSpace(a.bin, data))
     .slice(0, 3)
     .map(b => ({ bin: b.bin, free: freeSpace(b.bin, data), sameWine: holds(b) }));

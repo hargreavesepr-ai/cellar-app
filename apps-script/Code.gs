@@ -602,6 +602,90 @@ function dueHasPassed_(due) {
   return new Date() >= end;
 }
 
+// =====================================================================
+// One-off: rename the bins to "column letter – row number" (C4 → D-3).
+// =====================================================================
+
+/**
+ * Run ONCE from the editor (choose renameBinsToExcelStyle, press Run).
+ *
+ * Old codes are row letter + column number (C4 = row C, column 4).
+ * New codes are column letter, dash, row number (D-3 = column D, row 3) – the same bin.
+ * It changes, all together:
+ *   Bins tab   bin, row (A–F → 1–6), col (1–12 → A–L), spans
+ *   Stock tab  bin
+ *   Log tab    from_bin and to_bin, so the history uses the new codes too
+ * It makes a backup in Drive first, refuses to run twice, and logs one sheet_edit row.
+ * previewBinRename() shows the full list of changes without changing anything.
+ */
+function renameBinsToExcelStyle() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const bins = table_('Bins');
+    const map = binRenameMap_(bins.rows);
+    if (!map) { Logger.log('The bins already use the new codes, so nothing was changed.'); return; }
+
+    try { nightlyBackup(); Logger.log('Backup saved in Drive first.'); }
+    catch (err) { throw new Error('Could not make a backup first, so nothing was changed: ' + err.message); }
+
+    const OLD_ROWS = 'ABCDEF', COLS = 'ABCDEFGHIJKL';
+    bins.rows.forEach(b => {
+      const rowIdx = OLD_ROWS.indexOf(String(b.row).toUpperCase());
+      setCell_(bins, b, 'bin', map[b.bin]);
+      setCell_(bins, b, 'row', rowIdx + 1);
+      setCell_(bins, b, 'col', COLS[Number(b.col) - 1]);
+      if (b.spans) {
+        setCell_(bins, b, 'spans', String(b.spans).split(/\s*[–-]\s*/).map(c => map[c] || renameCode_(c)).join('–'));
+      }
+    });
+
+    const stock = table_('Stock');
+    let stockChanged = 0;
+    stock.rows.forEach(r => {
+      if (r.bin && map[String(r.bin).toUpperCase()]) { setCell_(stock, r, 'bin', map[String(r.bin).toUpperCase()]); stockChanged++; }
+    });
+
+    const log = table_('Log');
+    let logChanged = 0;
+    log.rows.forEach(r => {
+      ['from_bin', 'to_bin'].forEach(h => {
+        const old = String(r[h] || '').toUpperCase();
+        if (old && map[old]) { setCell_(log, r, h, map[old]); logChanged++; }
+      });
+    });
+
+    appendLog_({ user: 'Eric', action: 'sheet_edit',
+      note: 'Bins renamed to column letter – row number (e.g. C4 → D-3): ' +
+        Object.keys(map).length + ' bins, ' + stockChanged + ' stock rows, ' + logChanged + ' log cells' });
+    SpreadsheetApp.flush();
+    Logger.log('Done: ' + Object.keys(map).length + ' bins, ' + stockChanged + ' stock rows and ' + logChanged + ' log cells renamed.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Shows every old → new code in the log, without changing anything. */
+function previewBinRename() {
+  const map = binRenameMap_(table_('Bins').rows);
+  Logger.log(map ? Object.keys(map).map(k => k + ' → ' + map[k]).join(', ') : 'The bins already use the new codes.');
+}
+
+/** { C4: 'D-3', … } for every bin, or null if the Bins tab already uses the new codes. */
+function binRenameMap_(rows) {
+  if (rows.some(b => String(b.bin).indexOf('-') !== -1)) return null;
+  const map = {};
+  rows.forEach(b => { map[String(b.bin).toUpperCase()] = renameCode_(b.bin); });
+  return map;
+}
+
+/** "C4" → "D-3": row letter + column number becomes column letter – row number. */
+function renameCode_(code) {
+  const m = String(code).toUpperCase().match(/^([A-F])(\d{1,2})$/);
+  if (!m) throw new Error('Unexpected bin code "' + code + '" – nothing was changed.');
+  return 'ABCDEFGHIJKL'.charAt(Number(m[2]) - 1) + '-' + ('ABCDEF'.indexOf(m[1]) + 1);
+}
+
 // ---------- For Eric: run these from the editor ----------
 
 /**

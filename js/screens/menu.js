@@ -7,7 +7,8 @@ export function menuScreen() {
   show(`
     ${topBar('Menu', '#/')}
     <div class="actions">
-      <a class="btn btn-primary" href="#/elsewhere">Elsewhere – reserves &amp; en barrique</a>
+      <a class="btn btn-primary" href="#/summary">Summary – how many and where</a>
+      <a class="btn btn-secondary" href="#/elsewhere">Elsewhere – reserves &amp; en barrique</a>
       <a class="btn btn-secondary" href="#/history">History</a>
       <a class="btn btn-secondary" href="#/year">What we drank this year</a>
       <a class="btn btn-secondary" href="#/ratings">Ratings</a>

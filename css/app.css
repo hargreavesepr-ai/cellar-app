@@ -402,6 +402,11 @@ select.search { appearance: none; -webkit-appearance: none; background-image: no
   display: flex; align-items: center; justify-content: center;
   font-family: var(--serif); font-weight: 700; font-size: 1rem; color: var(--quiet);
 }
+.col-label {
+  text-align: center; padding-bottom: 2px;
+  font-family: var(--serif); font-weight: 700; font-size: 1rem; color: var(--quiet);
+}
+.print-bin .was { font-family: var(--sans); font-weight: 400; font-size: 0.8em; color: var(--quiet); }
 .worktop {
   padding: 10px 14px;
   margin-bottom: 8px;
@@ -521,6 +526,24 @@ select.search { appearance: none; -webkit-appearance: none; background-image: no
 .bar-track { height: 0.9rem; border-radius: 999px; background: var(--bg-deep); overflow: hidden; }
 .bar { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8c2735, var(--wine)); }
 .bar-value { text-align: right; font-weight: 700; }
+
+/* ---------- Summary ---------- */
+
+.summary-total { font-size: 1.15rem; margin: 4px 0 6px; }
+.stat-link { border: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.stat-link:active { background: #faf6f1; }
+.table-wrap { border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.summary-table { width: 100%; border-collapse: collapse; font-size: 0.91rem; }
+.summary-table { table-layout: auto; }
+.summary-table th, .summary-table td { padding: 10px 5px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.summary-table th:first-child { padding-left: 12px; white-space: normal; }
+.summary-table td:last-child, .summary-table th:last-child { padding-right: 12px; }
+.summary-table thead th { font-size: 0.8rem; }
+.summary-table th[scope="row"], .summary-table thead th:first-child { text-align: left; font-weight: 600; }
+.summary-table thead th { color: var(--quiet); font-weight: 600; }
+.summary-table tfoot th, .summary-table tfoot td { border-bottom: none; font-weight: 700; }
+.space-row { grid-template-columns: 1fr 3em; margin: 12px 0 4px; }
+.hero-sub { display: inline-block; color: #fff; text-decoration: none; }
 
 /* ---------- Print the walls (Phase 5) ---------- */
 

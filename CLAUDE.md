@@ -13,8 +13,8 @@ This file is the plan. Build to it, one phase at a time (see **Build phases**), 
 - **Big and plain.** Body text at least 20px, buttons at least 56px tall, high contrast, no tiny icons without a word next to them.
   - The Text size setting is per device. Standard (the default) and larger keep these rules. Eric asked for two smaller sizes (Smaller, Smallest) for other people's phones; never set them on Dad's.
 - **One job per screen.** No hidden gestures (nothing that only works by swiping or long-pressing).
-- **Say what happened.** After every change, show a plain sentence such as "Done – 1 bottle of Château Labégorce 2005 drunk. 5 left in bin C4." Show a large **Undo** button with it.
-- **Describe bins in words, not just codes.** For example, "C4 – chest height, 4th bin along the left wall". The wording comes from the Bins tab: see **Describing a bin**.
+- **Say what happened.** After every change, show a plain sentence such as "Done – 1 bottle of Château Labégorce 2005 drunk. 5 left in bin D-3." Show a large **Undo** button with it.
+- **Describe bins in words, not just codes.** For example, "D-3 – chest height, 4th bin along the left wall". The wording comes from the Bins tab: see **Describing a bin**.
 - **Front page is the cellar only.** Reserves and en primeur ("En Barrique") wine is reachable but tucked away in a menu.
 - **No QR codes** anywhere in the room. Eric decided against them.
 
@@ -92,11 +92,12 @@ The workbook already has these tabs and columns. Treat the column names as fixed
 
 **Bins**: all 51 bins in the wine room.
 
-- `bin`, `wall` (Left, End or Right), `row` (A–F), `col` (1–12).
-- `kind`: Half bin, Standard bin, Corner bin, Display panel or Display wedges. (The drawing's "Double bin" at D7 was never built; see **The room**.)
+- `bin`, `wall` (Left, End or Right), `row` (1–6, top to floor), `col` (A–L, in walking order from the door).
+- **Bin codes** are column letter, dash, row number: `D-3` is column D, row 3. See **Bin codes** below.
+- `kind`: Half bin, Standard bin, Corner bin, Display panel or Display wedges. (The drawing's "Double bin" at G-4 was never built; see **The room**.)
 - `capacity_75cl`: how many standard Bordeaux bottles the bin holds.
 - `height`: wording such as "Chest (≈1.35 m)".
-- `spans`: B7 covers B7–C8 and D7 covers D7–D8.
+- `spans`: G-2 covers G-2–H-3 and G-4 covers G-4–H-4.
 - `default_group`: which group lives there.
 - `note`.
 - Capacities are estimates read off the Spiral Cellars drawing. Dad is testing real bins, so read them from this tab and never hard-code them.
@@ -144,7 +145,7 @@ Use only wines with Cellar stock. Rank them by:
 
 Show `suggestions_count` wines. Use each wine once, with no more than 3 from one `group` unless a filter is on. Filter buttons: All · Red · White · Sweet & port.
 
-Each card shows the name, vintage, the reason in words, and where it is ("Bin C4 – chest height, left wall"). Tapping the card opens the bottle screen.
+Each card shows the name, vintage, the reason in words, and where it is ("Bin D-3 – chest height, left wall"). Tapping the card opens the bottle screen.
 
 Many of the family's own `drink_to` dates are stale (2025). Expect a long "past window" list at first. Eric will refresh the dates in the Sheet; don't "fix" them in code.
 
@@ -152,7 +153,7 @@ Many of the family's own `drink_to` dates are stale (2025). Expect a long "past 
 
 - **Used space** = Σ qty × `slot_<shape>` over the Cellar stock in that bin.
 - **Free space** = `capacity_75cl` − used space, shown as whole bottles.
-- When moving a bottle into a bin without room, warn: "Bin E2 looks full – put it there anyway?" Allow it, because the capacities are estimates.
+- When moving a bottle into a bin without room, warn: "Bin B-5 looks full – put it there anyway?" Allow it, because the capacities are estimates.
 
 ### Suggesting a bin for a bottle arriving in the cellar
 
@@ -210,7 +211,7 @@ Add an installable `onEdit` trigger. Any manual change in the Stock tab appends 
 5. **Elsewhere:**
    - Reserves and En Barrique, grouped and searchable.
    - **Arrived in cellar** and **Sent to storage** buttons.
-6. **History:** the Log, newest first, in sentences ("Dad drank 1 Château Beaumont 2011 from C4 – Tue 3 Dec"), with an Undo option on recent rows.
+6. **History:** the Log, newest first, in sentences ("Dad drank 1 Château Beaumont 2011 from D-3 – Tue 3 Dec"), with an Undo option on recent rows.
 7. **Settings and admin:**
    - Change user, with the name remembered per device.
    - Enter the key.
@@ -226,18 +227,17 @@ Build it in two steps: Phase 2 is a flat map that does the work, and Phase 3 is 
 
 The walls in walking order from the door:
 
-- **Left wall** (long, about 2727 mm): columns 1–6.
-  - Column 1 is half bins in rows B–F, nearest the door.
-  - Columns 2–6 are standard bins in rows A–F.
-- **End wall** (facing you as you walk in): columns 7–8.
-  - A7 and A8 are standard bins.
-  - The display panel B7 covers B7–C8: a pin board of 8 pegs holding bottles **two deep**, so 16 bottles.
-  - D7 covers D7–D8: a shelf of 8 display wedges that holds magnums (8 magnums). The drawing shows a double bin here, but it was never built (confirmed by Eric, 1 Dec 2026).
-  - Below that, four corner bins in two rows: E7, E8, F7 and F8.
-  - The corner bins are E7, E8, F7 and F8.
-- **Right wall** (about 1642 mm): a worktop at about 842 mm, with columns 9–12 in rows E–F underneath. Column 9 is at the far end and column 12 nearest the door.
+- **Left wall** (long, about 2727 mm): columns A–F.
+  - Column A is half bins in rows 2–6, nearest the door.
+  - Columns B–F are standard bins in rows 1–6.
+- **End wall** (facing you as you walk in): columns G–H.
+  - G-1 and H-1 are standard bins.
+  - The display panel G-2 covers G-2–H-3: a pin board of 8 pegs holding bottles **two deep**, so 16 bottles.
+  - G-4 covers G-4–H-4: a shelf of 8 display wedges that holds magnums (8 magnums). The drawing shows a double bin here, but it was never built (confirmed by Eric, 1 Dec 2026).
+  - Below that, four corner bins in two rows: G-5, H-5, G-6 and H-6.
+- **Right wall** (about 1642 mm): a worktop at about 842 mm, with columns I–L in rows 5–6 underneath. Column I is at the far end and column L nearest the door.
 
-Rows run A (top, about 2.1 m) down to F (floor), each about 360 mm tall, with an overall height of about 2262 mm. Read any dimensions not given here from the drawing.
+Rows run 1 (top, about 2.1 m) down to 6 (floor), each about 360 mm tall, with an overall height of about 2262 mm. Read any dimensions not given here from the drawing.
 
 ### Phase 2: the flat wall map
 
@@ -283,7 +283,7 @@ Finish and test each phase before starting the next. Dad can use the app from th
 **Phase 1 – Core**
 
 - Home suggestions, Find a bottle, the bottle screen with Drunk, Moved (typing a bin code for now) and Gave away, Undo, Log writing, the PWA and the key prompt.
-- *Done when* on an iPhone you can search "labegorce", mark 1 drunk, see "5 left in C4", undo it, and see both rows in the Log.
+- *Done when* on an iPhone you can search "labegorce", mark 1 drunk, see "5 left in C4" (now D-3), undo it, and see both rows in the Log.
 
 **Phase 2 – Flat wall map**
 
@@ -301,11 +301,13 @@ Finish and test each phase before starting the next. Dad can use the app from th
 
 - Tasting notes and ratings view, "what we drank this year", and a print view of each wall.
 
-**After the app is finished – bin naming (Eric's request, 1 Dec 2026)**
+### Bin codes (decided by Eric, 1 Dec 2026)
 
-- Bin codes are row letter + column number (C4 = row C, column 4), the opposite of Excel, and Eric finds that unintuitive. He wants to switch to Excel style: column letter + row number.
-- Decide the approach with Eric before doing anything. The risk is that the same code means two different bins: today's C4 would become D3, and today's D3 would become C4. Dad may know the old codes from the Spiral Cellars drawing.
-- It touches the Bins tab (`bin`, `spans`), every Stock `bin` value, the Log's `from_bin`/`to_bin` history, this file's room description, and the map, descriptions and bin-code typing in the app. Do it as one change with a written mapping, in the Sheet, never by re-importing the workbook.
+- The original codes were row letter + column number (C4 = row C, column 4), the opposite of Excel. Eric chose **column letter, dash, row number**: C4 became **D-3**.
+- The dash is required, so a new code can never be confused with an old one (old D3 and new D-3 are different bins). When typing a bin, the app rejects an old-style code without a dash rather than guessing.
+- The Sheet is renamed once, with `renameBinsToExcelStyle()` in Apps Script (`previewBinRename()` lists the changes first). It backs up first and changes the Bins tab (`bin`, `row`, `col`, `spans`), every Stock `bin`, and the Log's `from_bin`/`to_bin` together. Never by re-importing the workbook.
+- The app reads either format, and for a while shows "(was C4)" on each bin's screen and in the print view.
+- The workbook in `private/` still has the old codes. That's fine: it's never re-imported.
 
 ---
 
@@ -313,7 +315,7 @@ Finish and test each phase before starting the next. Dad can use the app from th
 
 The workbook in `private/` was built on 1 Dec 2026 from the spreadsheet Dad used to load the room. **All 8 of Dad's bin checks have been confirmed and applied**; the **Open checks** tab records what was decided.
 
-- Two bins genuinely hold more than their estimated capacity: C2 (about 22 bottles) and E5 (30). The app must allow over-full bins and simply show them as full, with no error.
+- Two bins genuinely hold more than their estimated capacity: B-3, formerly C2 (about 22 bottles), and E-5 (30). The app must allow over-full bins and simply show them as full, with no error.
 - Import this workbook once to create the Sheet (Phase 0).
 - **Never re-import the workbook over the live Sheet once the app is in use.** That would wipe the Log and any bottles Dad has recorded. After that, fix data directly in the Stock tab or through the app; the `onEdit` log records it.
 

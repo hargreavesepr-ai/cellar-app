@@ -3,13 +3,13 @@
 // (Not a label to scan: there are no QR codes anywhere.)
 
 import { app } from '../app.js';
-import { binContents, binGridPlace, freeSpace, binCategory, wineTitle, CATEGORY_WORDS } from '../rules.js';
+import { binContents, binGridPlace, binPos, colLetter, oldCode, newStyleCodes, freeSpace, binCategory, wineTitle, CATEGORY_WORDS } from '../rules.js';
 import { esc, show, on, topBar } from '../ui.js';
 
 const WALLS = [
-  { wall: 'Left', title: 'Left wall', note: 'The door is on the left of this page.', rows: 'ABCDEF' },
-  { wall: 'End', title: 'End wall', note: 'Facing you as you walk in.', rows: 'ABCDEF' },
-  { wall: 'Right', title: 'Right wall', note: 'Under the worktop. The door is on the right of this page.', rows: 'EF' },
+  { wall: 'Left', title: 'Left wall', note: 'The door is on the left of this page.', rows: [1, 2, 3, 4, 5, 6] },
+  { wall: 'End', title: 'End wall', note: 'Facing you as you walk in.', rows: [1, 2, 3, 4, 5, 6] },
+  { wall: 'Right', title: 'Right wall', note: 'Under the worktop. The door is on the right of this page.', rows: [5, 6] },
 ];
 
 export function printScreen() {
@@ -18,8 +18,9 @@ export function printScreen() {
 
   const walls = WALLS.map(w => {
     const bins = data.bins.filter(b => b.wall === w.wall);
-    const cols = [...new Set(bins.map(b => Number(b.col)))].sort((a, b) => a - b);
-    const skip = 'ABCDEF'.indexOf(w.rows[0]);
+    const cols = [...new Set(bins.map(b => binPos(b).col))].sort((a, b) => a - b);
+    const skip = w.rows[0] - 1;
+    const renamed = newStyleCodes(data.bins);
     const cells = bins.map(bin => {
       const p = binGridPlace(bin);
       const c0 = cols.indexOf(p.col) + 2;
@@ -29,19 +30,20 @@ export function printScreen() {
       const free = freeSpace(bin.bin, data);
       const cat = binCategory(bin.bin, data) || 'unknown';
       return `
-        <div class="print-bin cat-${cat}" style="grid-row:${p.row - skip} / ${p.rowEnd - skip + 1};grid-column:${c0} / ${c1}">
-          <div class="print-bin-head"><strong>${esc(bin.bin)}</strong>
+        <div class="print-bin cat-${cat}" style="grid-row:${p.row - skip + 1} / ${p.rowEnd - skip + 2};grid-column:${c0} / ${c1}">
+          <div class="print-bin-head"><strong>${esc(bin.bin)}${renamed ? ` <span class="was">(was ${esc(oldCode(bin))})</span>` : ''}</strong>
             <span>${total} ${total === 1 ? 'bottle' : 'bottles'}${free > 0 ? ` · ${free} free` : ' · full'}</span></div>
           <ul>${contents.map(({ row, wine }) => `<li>${esc(wineTitle(wine))} <b>×${esc(row.qty)}</b></li>`).join('')}</ul>
         </div>`;
     }).join('');
-    const rowLabels = [...w.rows].map((r, i) => `<div class="print-row" style="grid-row:${i + 1};grid-column:1">${r}</div>`).join('');
+    const rowLabels = w.rows.map((r, i) => `<div class="print-row" style="grid-row:${i + 2};grid-column:1">${renamed ? r : 'ABCDEF'[r - 1]}</div>`).join('');
+    const colLabels = cols.map((c, i) => `<div class="print-row" style="grid-row:1;grid-column:${i + 2}">${renamed ? colLetter(c) : c}</div>`).join('');
     return `
       <section class="print-wall">
         <h2>${esc(w.title)}</h2>
         <p class="quiet">${esc(w.note)} Printed ${esc(printed)}.</p>
         <div class="print-grid" style="grid-template-columns: 1.5em repeat(${cols.length}, minmax(0, 1fr))">
-          ${rowLabels}${cells}
+          ${colLabels}${rowLabels}${cells}
         </div>
       </section>`;
   }).join('');
