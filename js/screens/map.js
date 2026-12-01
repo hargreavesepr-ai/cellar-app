@@ -11,7 +11,7 @@ import {
   binContents, binCategory, binGridPlace, freeSpace, usedSpace, describeBin, wineTitle, wineByline, bottles,
   drinkCategory, CATEGORY_WORDS,
 } from '../rules.js';
-import { esc, show, on, go } from '../ui.js';
+import { esc, show, on, go, unionRect, reduceMotion } from '../ui.js';
 
 const ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -35,6 +35,11 @@ function viewForBin(code, views) {
   const bin = app.data.binsByCode[code];
   if (!bin) return views[0];
   return views.find(v => v.wall === bin.wall && v.cols.includes(Number(bin.col))) || views[0];
+}
+
+/** The wall views for the screen as it is now (the 3D room uses this to frame the same bins). */
+export function currentWallViews() {
+  return wallViews(layout().split);
 }
 
 function layout() {
@@ -109,8 +114,31 @@ export function mapScreen() {
   });
 
   on('.js-cancel-pick', () => history.back());
-  on('.js-to-room', () => { app.roomFrom = view.wall; go('#/room'); });
+  on('.js-to-room', () => leaveForRoom(view));
   bindWineLinks();
+}
+
+/**
+ * Back to the 3D room. A copy of the flat wall is left floating where it was, so the room
+ * screen can shrink it onto the 3D bins before the camera swings out.
+ */
+function leaveForRoom(view) {
+  const wall = document.querySelector('.wall');
+  const tiles = unionRect(document.querySelectorAll('.wall .tile-cell'));
+  if (wall && tiles && !reduceMotion()) {
+    const r = wall.getBoundingClientRect();
+    const copy = wall.cloneNode(true);
+    Object.assign(copy.style, {
+      position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+      margin: '0', zIndex: '50', transformOrigin: '0 0', pointerEvents: 'none',
+    });
+    copy.classList.add('morph');
+    document.body.appendChild(copy);
+    app.roomReturn = { view, overlay: copy, origin: { left: r.left, top: r.top }, tiles };
+  } else {
+    app.roomReturn = { view };
+  }
+  go('#/room');
 }
 
 /** One wall as a grid: a narrow column of row letters, then the bins. */

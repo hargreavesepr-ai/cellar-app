@@ -34,10 +34,9 @@ export function homeScreen() {
   show(`
     <header class="hero">
       <div class="hero-top">
-        <span class="hero-kicker">The wine room</span>
+        <h1>Phil's Wine</h1>
         <a class="btn btn-menu" href="#/menu">Menu</a>
       </div>
-      <h1>Our cellar</h1>
       <p class="hero-sub">${esc(bottles(inCellar))} in the cellar</p>
     </header>
 

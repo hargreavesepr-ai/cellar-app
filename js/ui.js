@@ -36,6 +36,18 @@ export function show(html, { wide = false } = {}) {
   return el;
 }
 
+/** The rectangle around all the given elements, on the screen. */
+export function unionRect(elements) {
+  const rects = [...elements].map(el => el.getBoundingClientRect());
+  if (!rects.length) return null;
+  const left = Math.min(...rects.map(r => r.left)), top = Math.min(...rects.map(r => r.top));
+  const right = Math.max(...rects.map(r => r.right)), bottom = Math.max(...rects.map(r => r.bottom));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/** Whether the person has asked their phone for less motion. */
+export const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** Runs fn when the element matching selector is tapped. */
 export function on(selector, fn, root = main()) {
   root.querySelectorAll(selector).forEach(el => el.addEventListener('click', fn));

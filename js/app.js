@@ -27,7 +27,7 @@ export const app = {
   mapView: '',         // which wall the map shows
   mapBin: '',          // the bin last tapped on the map
   pick: null,          // set while choosing a bin on the map for "Moved to…"
-  roomFrom: '',        // the wall the 3D room should swing back out from
+  roomReturn: null,    // coming back from a flat wall: which one, and a copy of it to morph
 };
 
 /** Use a new state from the server (after a refresh or a change). */
