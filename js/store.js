@@ -8,6 +8,7 @@ const KEYS = {
   user: 'cellar.user',
   state: 'cellar.state',
   savedAt: 'cellar.savedAt',
+  textSize: 'cellar.textSize',
 };
 
 // ---------- Things remembered on this device ----------
@@ -17,6 +18,16 @@ export const setKey = key => localStorage.setItem(KEYS.key, key.trim());
 
 export const getUser = () => localStorage.getItem(KEYS.user) || '';
 export const setUser = user => localStorage.setItem(KEYS.user, user);
+
+/** Text size for this device: 'standard', 'larger' or 'largest'. */
+export const getTextSize = () => localStorage.getItem(KEYS.textSize) || 'standard';
+export function setTextSize(size) {
+  localStorage.setItem(KEYS.textSize, size);
+  applyTextSize();
+}
+export function applyTextSize() {
+  document.documentElement.dataset.textSize = getTextSize();
+}
 
 /** The last list the server sent, so the app opens instantly. */
 export function cachedState() {

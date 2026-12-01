@@ -5,4 +5,4 @@
 // Paste the Apps Script "Web app URL" (ending in /exec) between the quotes.
 export const API_URL = 'https://script.google.com/macros/s/AKfycbzmQm6sE9I8zNFQhJWZdxy_TtVfDSTdcWB20qAtHwgZ1pvAy-2vUGYudlIe4J8lZDJ5/exec';
 
-export const APP_VERSION = 'Phase 1';
+export const APP_VERSION = 'Phase 2';

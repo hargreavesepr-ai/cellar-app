@@ -8,8 +8,16 @@ import { userNames } from './setup.js';
 
 let message = { text: '', kind: 'ok' };
 
+// [setting, words on the button, size the words are shown at]
+const SIZES = [
+  ['standard', 'Standard', 22],
+  ['larger', 'Larger', 25],
+  ['largest', 'Largest', 28],
+];
+
 export function settingsScreen() {
   const user = store.getUser();
+  const size = store.getTextSize();
   show(`
     ${topBar('Settings', '#/menu')}
 
@@ -18,6 +26,15 @@ export function settingsScreen() {
       ${userNames().map(n => `
         <button class="btn btn-choice ${n === user ? 'is-on' : ''}" data-user="${esc(n)}" aria-pressed="${n === user}">
           ${esc(n)}${n === user ? ' ✓ (chosen)' : ''}
+        </button>`).join('')}
+    </div>
+
+    <h2>Text size</h2>
+    <div class="size-options">
+      ${SIZES.map(([id, label, px]) => `
+        <button class="btn btn-choice ${id === size ? 'is-on' : ''}" data-size="${id}" aria-pressed="${id === size}">
+          <span class="size-sample" style="font-size:${px}px">${label}</span>
+          <span>${id === size ? '✓ Chosen' : ''}</span>
         </button>`).join('')}
     </div>
 
@@ -41,6 +58,10 @@ export function settingsScreen() {
   on('[data-user]', e => {
     store.setUser(e.currentTarget.dataset.user);
     message = { text: '', kind: 'ok' };
+    settingsScreen();
+  });
+  on('[data-size]', e => {
+    store.setTextSize(e.currentTarget.dataset.size);
     settingsScreen();
   });
   on('.js-refresh', () => refresh());

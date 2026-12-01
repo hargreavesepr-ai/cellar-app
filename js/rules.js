@@ -167,7 +167,7 @@ export const FILTERS = {
   All:            () => true,
   Red:            w => w.colour === 'Red',
   White:          w => w.colour === 'White',
-  'Sweet & port': w => w.colour === 'Sweet' || w.colour === 'Fortified',
+  Other:          w => w.colour === 'Sweet' || w.colour === 'Fortified',   // sweet wines and port
 };
 
 /** Returns [{wine, reason, readiness}] for the home page. */

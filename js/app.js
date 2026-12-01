@@ -99,12 +99,14 @@ export async function refresh() {
 // ---------- Starting up ----------
 
 window.addEventListener('hashchange', render);
+window.addEventListener('cellar-screen', updateStatus);
 
 // Refresh whenever the app comes back to the front, as well as when it opens.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refresh();
 });
 
+store.applyTextSize();
 setState(store.cachedState());
 refresh();   // starts loading first, so the screen knows a load is on its way
 render();

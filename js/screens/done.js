@@ -17,7 +17,7 @@ export function doneScreen() {
   const showRating = last.action === 'drunk' && !last.undone && !last.rated && !last.skippedRating;
 
   show(`
-    ${messageBox(sentence(last, title), last.undone ? 'warn' : 'ok')}
+    ${messageBox((last.undone ? '' : '✓ ') + sentence(last, title), last.undone ? 'warn' : 'ok')}
     ${messageBox(last.error)}
 
     ${last.undone ? '' : `<button class="btn btn-undo js-undo">Undo</button>`}

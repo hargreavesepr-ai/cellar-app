@@ -62,10 +62,12 @@ function draw(wineId) {
   const other = elsewhereLine(wineId, data);
 
   const about = `
+    <section class="wine-head">
     <h1 class="wine-name">${esc(wine.name)}</h1>
     <p class="wine-sub">${esc([wine.vintage || 'Non-vintage', wineByline(wine) || wine.region].filter(Boolean).join(' · '))}</p>
     ${code ? `<p class="chip chip-${code}">${esc(READINESS_WORDS[code])}</p>` : ''}
-    ${windowText ? `<p class="quiet">${esc(windowText)}</p>` : ''}`;
+    ${windowText ? `<p class="quiet">${esc(windowText)}</p>` : ''}
+    </section>`;
 
   const where = rows.length
     ? `<h2>In the cellar: ${esc(bottles(sumQty(rows)))}</h2>
@@ -103,8 +105,8 @@ function flowHtml(wine, rows) {
     return `
       <div class="actions">
         <button class="btn btn-primary btn-huge" data-start="drunk">Drunk</button>
-        <button class="btn btn-primary btn-huge" data-start="moved">Moved to…</button>
-        <button class="btn btn-primary btn-huge" data-start="gave_away">Gave away</button>
+        <button class="btn btn-secondary btn-huge" data-start="moved">Moved to…</button>
+        <button class="btn btn-secondary btn-huge" data-start="gave_away">Gave away</button>
       </div>`;
   }
 

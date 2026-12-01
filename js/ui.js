@@ -32,6 +32,7 @@ export function show(html, { wide = false } = {}) {
   el.dataset.hash = location.hash;
   el.classList.toggle('page-wide', wide);
   if (!sameScreen) window.scrollTo(0, 0);   // redrawing the same screen keeps your place
+  window.dispatchEvent(new Event('cellar-screen'));   // lets app.js fill in the "Updated …" line
   return el;
 }
 

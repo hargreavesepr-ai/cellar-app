@@ -65,9 +65,9 @@ export function mapScreen() {
     : `<header class="top-bar"><a class="btn btn-back" href="#/">‹ Home</a><h1>Cellar map</h1></header>`;
 
   const tabs = `
-    <div class="wall-tabs" role="tablist">
+    <div class="wall-tabs segmented" role="tablist">
       ${views.map(v => `
-        <button class="btn btn-tab ${v.id === view.id ? 'is-on' : ''}" role="tab"
+        <button class="btn ${v.id === view.id ? 'is-on' : ''}" role="tab"
                 aria-selected="${v.id === view.id}" data-view="${v.id}">${esc(v.label)}</button>`).join('')}
     </div>`;
 
