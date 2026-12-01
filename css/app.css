@@ -348,6 +348,18 @@ p  { margin: 10px 0; }
   font: inherit;
 }
 
+/* ---------- Elsewhere and History (Phase 4) ---------- */
+
+.group-title { font-family: var(--sans); font-size: 0.95rem; color: var(--quiet); margin: 20px 0 8px; text-transform: none; }
+select.search { appearance: none; -webkit-appearance: none; background-image: none; }
+
+.log-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.log-row { padding: 14px 18px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.log-row p { margin: 0 0 4px; }
+.log-row .btn { margin-top: 8px; }
+.log-row.is-undone .log-text { text-decoration: line-through; color: var(--quiet); }
+.log-when { font-size: 0.91rem; }
+
 /* ---------- Settings ---------- */
 
 .size-options { display: grid; gap: 10px; }

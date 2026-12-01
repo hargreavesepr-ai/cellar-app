@@ -7,6 +7,7 @@ import { esc, show, on, topBar, busyButton, messageBox } from '../ui.js';
 import { userNames } from './setup.js';
 
 let message = { text: '', kind: 'ok' };
+let pinMessage = '';
 
 // [setting, words on the button, size the words are shown at]
 const SIZES = [
@@ -54,6 +55,20 @@ export function settingsScreen() {
     ${messageBox(message.text, message.kind)}
     <button class="btn btn-secondary js-save-key">Save the new key</button>
 
+    <h2>Admin (Eric)</h2>
+    ${app.adminPin ? `
+      <p>Admin is unlocked until the app is closed: <strong>Add a wine</strong> is in the Menu, and
+         <strong>Correct a count</strong> is on each wine.</p>
+      <div class="actions">
+        <a class="btn btn-secondary" href="#/add">Add a wine</a>
+        <button class="btn btn-secondary js-lock">Lock admin again</button>
+      </div>` : `
+      <p class="quiet">For adding wine and correcting counts.</p>
+      <label class="field-label" for="pin">Admin PIN</label>
+      <input id="pin" class="search" type="password" inputmode="numeric" autocomplete="off">
+      ${messageBox(pinMessage, 'error')}
+      <button class="btn btn-secondary js-unlock">Unlock admin</button>`}
+
     <p class="quiet version">App version: ${esc(APP_VERSION)}</p>
   `);
 
@@ -67,6 +82,22 @@ export function settingsScreen() {
     settingsScreen();
   });
   on('.js-refresh', () => refresh());
+  on('.js-lock', () => { app.adminPin = ''; settingsScreen(); });
+  on('.js-unlock', async e => {
+    const pin = document.getElementById('pin').value.trim();
+    if (!pin) { pinMessage = 'Type the PIN first.'; return settingsScreen(); }
+    const restore = busyButton(e.currentTarget, 'Checking…');
+    try {
+      const reply = await store.send('check_pin', { pin });
+      setState(reply.state);
+      app.adminPin = pin;
+      pinMessage = '';
+    } catch (err) {
+      restore();
+      pinMessage = err.message;
+    }
+    settingsScreen();
+  });
   on('.js-save-key', async e => {
     const key = document.getElementById('key').value.trim();
     if (!key) { message = { text: 'Type or paste the new key first.', kind: 'error' }; return settingsScreen(); }

@@ -1,18 +1,29 @@
 /**
  * Cellar app – the API (Google Apps Script, bound to the Cellar Google Sheet).
  *
- *   GET  ?action=state&key=...        → wines, stock, bins, settings, last 50 log rows
+ *   GET  ?action=state&key=...        → wines, stock, bins, settings, last 100 log rows
  *   POST {key, user, action, ...}      → one change per call, replies with the new state
  *
- * POST actions (Phase 1):
- *   drunk      {stock_id, qty}           take bottles out of a stock row
- *   gave_away  {stock_id, qty}           the same, logged as gave_away
- *   moved      {stock_id, qty, to_bin}   move bottles to another cellar bin
- *   undo       {log_id}                  reverse one of the recent changes
- *   rate       {log_id, rating, note}    add the optional 1–5 rating to a "drunk" row
+ * POST actions:
+ *   drunk           {stock_id, qty}            take bottles out of a cellar bin
+ *   gave_away       {stock_id, qty}            the same, logged as gave_away
+ *   moved           {stock_id, qty, to_bin}    cellar bin → another cellar bin
+ *   arrived         {stock_id, qty, to_bin}    Reserves or En Barrique → a cellar bin
+ *   sent_to_storage {stock_id, qty}            En Barrique → Reserves
+ *   undo            {log_id}                   reverse one of the recent changes
+ *   rate            {log_id, rating, note}     the optional 1–5 rating on a "drunk" row
+ *   check_pin       {pin}                      is this the admin PIN?
+ *   added           {pin, wine_id | wine, location, bin, qty, delivery_due}   admin only
+ *   adjusted        {pin, stock_id, new_qty}   admin only: correct a count after a stocktake
  *
- * The secret key lives in Project Settings → Script Properties as APP_KEY.
- * It is never written in this file.
+ * Script Properties (Project Settings → Script Properties):
+ *   APP_KEY    the secret key every request must carry
+ *   ADMIN_PIN  the PIN for Added and Adjusted
+ *
+ * Also here, for the triggers (run installTriggers() once from the editor):
+ *   onStockEdit    logs Eric's hand edits to the Stock tab as "sheet_edit"
+ *   nightlyBackup  copies the whole Sheet to Drive as .xlsx at about 2am
+ *   weeklyAlerts   emails alert_email on Monday morning if there's anything to report
  *
  * Apps Script can't send HTTP error codes, so every reply is JSON with
  * "ok": true, or "ok": false plus an "error" sentence that the app shows as it is.
@@ -20,6 +31,8 @@
 
 const UNDO_MAX_ACTIONS = 10;          // Undo is allowed for the last 10 actions…
 const UNDO_MAX_HOURS = 24;            // …or the last 24 hours, whichever is fewer.
+const LOG_ROWS_SENT = 100;            // how much history the app gets
+const LOCATIONS = ['Cellar', 'Reserves', 'En Barrique', 'Check'];
 
 // ---------- Entry points ----------
 
@@ -48,10 +61,15 @@ function doPost(e) {
     try {
       switch (body.action) {
         case 'drunk':
-        case 'gave_away': result = takeOut_(body); break;
-        case 'moved':     result = move_(body); break;
-        case 'undo':      result = undo_(body); break;
-        case 'rate':      result = rate_(body); break;
+        case 'gave_away':       result = takeOut_(body); break;
+        case 'moved':           result = move_(body); break;
+        case 'arrived':         result = arrived_(body); break;
+        case 'sent_to_storage': result = sentToStorage_(body); break;
+        case 'undo':            result = undo_(body); break;
+        case 'rate':            result = rate_(body); break;
+        case 'check_pin':       checkPin_(body.pin); result = {}; break;
+        case 'added':           checkPin_(body.pin); result = added_(body); break;
+        case 'adjusted':        checkPin_(body.pin); result = adjusted_(body); break;
         default: throw new Error('Unknown action: ' + body.action);
       }
       SpreadsheetApp.flush();
@@ -66,7 +84,7 @@ function doPost(e) {
 
 // ---------- Actions ----------
 
-/** Drunk or Gave away: take qty bottles out of one stock row. */
+/** Drunk or Gave away: take qty bottles out of one cellar row. */
 function takeOut_(body) {
   const qty = checkQty_(body.qty);
   const row = findStockById_(body.stock_id);
@@ -79,22 +97,106 @@ function takeOut_(body) {
   return { log_id: logId };
 }
 
-/** Moved to bin…: take qty from one row and add it to the same wine's row in the new bin. */
+/** Moved to bin…: cellar bin → another cellar bin. */
 function move_(body) {
-  const qty = checkQty_(body.qty);
-  const toBin = String(body.to_bin || '').trim().toUpperCase();
   const from = findStockById_(body.stock_id);
   if (from.location !== 'Cellar') throw new Error('That bottle is not in the cellar.');
-  if (!binExists_(toBin)) throw new Error('There is no bin called "' + toBin + '".');
-  if (toBin === String(from.bin).toUpperCase()) throw new Error('It is already in bin ' + toBin + '.');
-  if (qty > Number(from.qty)) throw new Error('Only ' + from.qty + ' left in bin ' + from.bin + '.');
+  return transfer_(body, from, 'Cellar', binCode_(body.to_bin), 'moved');
+}
 
+/** Arrived in cellar: from Reserves or En Barrique into a cellar bin. */
+function arrived_(body) {
+  const from = findStockById_(body.stock_id);
+  if (from.location !== 'Reserves' && from.location !== 'En Barrique') {
+    throw new Error('Only wine in reserves or en barrique can arrive in the cellar.');
+  }
+  return transfer_(body, from, 'Cellar', binCode_(body.to_bin), 'arrived');
+}
+
+/** Sent to storage: En Barrique → Reserves. */
+function sentToStorage_(body) {
+  const from = findStockById_(body.stock_id);
+  if (from.location !== 'En Barrique') throw new Error('Only wine en barrique can be sent to storage.');
+  return transfer_(body, from, 'Reserves', '', 'sent_to_storage');
+}
+
+/** Takes qty from one stock row and adds it to the same wine at another place, logging it. */
+function transfer_(body, from, toLocation, toBin, action) {
+  const qty = checkQty_(body.qty);
+  if (qty > Number(from.qty)) throw new Error('Only ' + from.qty + ' left' + (from.bin ? ' in bin ' + from.bin : '') + '.');
+  if (toLocation === from.location && toBin === String(from.bin || '').toUpperCase()) {
+    throw new Error('It is already in bin ' + toBin + '.');
+  }
   // Add first, then take away: taking away may delete the old row.
-  addStock_(from.wine_id, 'Cellar', toBin, qty, body.user);
+  addStock_(from.wine_id, toLocation, toBin, qty, body.user);
   changeStockQty_(findStockById_(from.stock_id), -qty, body.user);
   const logId = appendLog_({
-    user: body.user, action: 'moved', wine_id: from.wine_id, qty: qty,
-    from_location: 'Cellar', from_bin: from.bin, to_location: 'Cellar', to_bin: toBin,
+    user: body.user, action: action, wine_id: from.wine_id, qty: qty,
+    from_location: from.location, from_bin: from.bin || '', to_location: toLocation, to_bin: toBin,
+    note: from.delivery_due ? 'Was due ' + from.delivery_due : '',
+  });
+  return { log_id: logId };
+}
+
+/** Added (admin): a new purchase of an existing wine, or a brand-new wine. */
+function added_(body) {
+  const qty = checkQty_(body.qty);
+  const location = String(body.location || '');
+  if (['Cellar', 'Reserves', 'En Barrique'].indexOf(location) === -1) throw new Error('Choose where the wine is going.');
+  const bin = location === 'Cellar' ? binCode_(body.bin) : '';
+
+  let wineId = body.wine_id;
+  let note = '';
+  if (body.wine) {
+    wineId = addWine_(body.wine);
+    note = 'New wine';
+  } else if (!table_('Wines').rows.some(r => r.wine_id === wineId)) {
+    throw new Error('That wine is not in the Wines tab.');
+  }
+  addStock_(wineId, location, bin, qty, body.user,
+    location === 'En Barrique' ? { delivery_due: String(body.delivery_due || '') } : {});
+  const logId = appendLog_({
+    user: body.user, action: 'added', wine_id: wineId, qty: qty, to_location: location, to_bin: bin, note: note,
+  });
+  return { log_id: logId, wine_id: wineId };
+}
+
+/** Adds a row to the Wines tab. Ids carry on from the highest (never reused). */
+function addWine_(w) {
+  const name = String(w.name || '').trim();
+  if (!name) throw new Error('The new wine needs a name.');
+  if (['Red', 'White', 'Sweet', 'Fortified'].indexOf(w.colour) === -1) throw new Error('Choose the colour of the new wine.');
+  if (!w.group) throw new Error('Choose which group the new wine belongs to.');
+  const wines = table_('Wines');
+  const wineId = nextId_(wines.rows, 'wine_id', 'W', 3);
+  const price = w.price_per_bottle_gbp === '' || w.price_per_bottle_gbp == null ? '' : Number(w.price_per_bottle_gbp);
+  const size = Number(w.size_cl) || 75;
+  appendRow_(wines, {
+    wine_id: wineId, name: name, producer: w.producer || '', vintage: w.vintage || '',
+    appellation: w.appellation || '', region: w.region || '', country: w.country || '',
+    colour: w.colour, group: w.group, size_cl: size, shape: w.shape || 'Bordeaux',
+    drink_from: w.drink_from || '', drink_to: w.drink_to || '',
+    supplier: w.supplier || '',
+    price_paid: price, currency: price === '' ? '' : '£', price_covers_bottles: price === '' ? '' : 1,
+    price_per_bottle_gbp: price,
+    price_per_75cl_gbp: price === '' ? '' : Math.round(price * 75 / size * 100) / 100,
+    notes: 'Added in the app ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd MMM yyyy'),
+  });
+  return wineId;
+}
+
+/** Adjusted (admin): set a stock row to the counted number. 0 removes the row. */
+function adjusted_(body) {
+  const row = findStockById_(body.stock_id);
+  const newQty = Number(body.new_qty);
+  if (!(newQty >= 0 && newQty === Math.round(newQty))) throw new Error('The count must be 0 or more.');
+  const oldQty = Number(row.qty);
+  if (newQty === oldQty) throw new Error('That is already the count.');
+  changeStockQty_(row, newQty - oldQty, body.user);
+  const logId = appendLog_({
+    user: body.user, action: 'adjusted', wine_id: row.wine_id, qty: newQty - oldQty,
+    to_location: row.location, to_bin: row.bin || '',
+    note: 'Count corrected from ' + oldQty + ' to ' + newQty + (row.delivery_due ? '; was due ' + row.delivery_due : ''),
   });
   return { log_id: logId };
 }
@@ -115,32 +217,48 @@ function undo_(body) {
   }
 
   const qty = Number(target.qty);
+  const due = (String(target.note || '').match(/was due (.+)$/i) || [])[1] || '';
+  const extra = due ? { delivery_due: due } : {};
   switch (target.action) {
     case 'drunk':
     case 'gave_away':
       addStock_(target.wine_id, target.from_location, target.from_bin, qty, body.user);
       break;
-    case 'moved': {
-      const there = findStock_(target.wine_id, target.to_location, target.to_bin);
-      if (!there || Number(there.qty) < qty) {
-        throw new Error('Bin ' + target.to_bin + ' no longer has those bottles, so this can\'t be undone here.');
-      }
-      addStock_(target.wine_id, target.from_location, target.from_bin, qty, body.user);
-      changeStockQty_(findStock_(target.wine_id, target.to_location, target.to_bin), -qty, body.user);
+    case 'moved':
+    case 'arrived':
+    case 'sent_to_storage':
+      takeBack_(target, qty, body.user);
+      addStock_(target.wine_id, target.from_location, target.from_bin, qty, body.user, extra);
       break;
-    }
+    case 'added':
+      takeBack_(target, qty, body.user);
+      break;
+    case 'adjusted':
+      if (qty > 0) takeBack_(target, qty, body.user);
+      else addStock_(target.wine_id, target.to_location, target.to_bin, -qty, body.user, extra);
+      break;
     default:
-      throw new Error('A "' + target.action + '" change can\'t be undone in the app yet.');
+      throw new Error('A "' + target.action + '" change can\'t be undone in the app.');
   }
 
   setCell_(log, target, 'undone', true);
   const logId = appendLog_({
-    user: body.user, action: 'undo', wine_id: target.wine_id, qty: qty,
+    user: body.user, action: 'undo', wine_id: target.wine_id, qty: Math.abs(qty),
     from_location: target.to_location, from_bin: target.to_bin,
     to_location: target.from_location, to_bin: target.from_bin,
     note: 'Undid ' + target.log_id,
   });
   return { log_id: logId, undid: target.log_id };
+}
+
+/** For undo: takes qty back out of where a change put it, checking it's still there. */
+function takeBack_(target, qty, user) {
+  const there = findStock_(target.wine_id, target.to_location, target.to_bin);
+  if (!there || Number(there.qty) < qty) {
+    const where = target.to_bin ? 'Bin ' + target.to_bin : (target.to_location || 'That place');
+    throw new Error(where + ' no longer has those bottles, so this can\'t be undone here.');
+  }
+  changeStockQty_(there, -qty, user);
 }
 
 /** Rate: store the optional rating and note on a "drunk" log row. */
@@ -190,23 +308,29 @@ function changeStockQty_(row, delta, user) {
   }
 }
 
-/** Adds qty to the wine's row at that location and bin, or creates the row. */
-function addStock_(wineId, location, bin, qty, user) {
+/** Adds qty to the wine's row at that location and bin, or creates the row (with any extra fields). */
+function addStock_(wineId, location, bin, qty, user, extra) {
+  if (LOCATIONS.indexOf(location) === -1) throw new Error('Unknown location: ' + location);
   const existing = findStock_(wineId, location, bin);
   if (existing) {
     changeStockQty_(existing, qty, user);
     return;
   }
   const stock = table_('Stock');
-  appendRow_(stock, {
+  appendRow_(stock, Object.assign({
     stock_id: nextId_(stock.rows, 'stock_id', 'S', 4),
     wine_id: wineId, location: location, bin: bin || '', qty: qty,
     updated: new Date(), updated_by: user,
-  });
+  }, extra || {}));
 }
 
-function binExists_(bin) {
-  return table_('Bins').rows.some(r => String(r.bin).toUpperCase() === bin);
+/** A real bin code from what was sent, e.g. " c4 " → "C4". */
+function binCode_(bin) {
+  const code = String(bin || '').trim().toUpperCase();
+  if (!table_('Bins').rows.some(r => String(r.bin).toUpperCase() === code)) {
+    throw new Error(code ? 'There is no bin called "' + code + '".' : 'Choose a bin first.');
+  }
+  return code;
 }
 
 // ---------- Log helper ----------
@@ -227,7 +351,7 @@ function readState_() {
     stock: strip(table_('Stock').rows),
     bins: strip(table_('Bins').rows),
     settings: readSettings_(),
-    log: strip(table_('Log').rows.slice(-50).reverse()), // newest first
+    log: strip(table_('Log').rows.slice(-LOG_ROWS_SENT).reverse()), // newest first
     serverTime: new Date().toISOString(),
   };
 }
@@ -289,6 +413,12 @@ function checkKey_(key) {
   if (!key || String(key).trim() !== expected) throw new Error('Wrong or missing key.');
 }
 
+function checkPin_(pin) {
+  const expected = String(PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '').trim();
+  if (!expected) throw new Error('ADMIN_PIN is not set in Script Properties.');
+  if (!pin || String(pin).trim() !== expected) throw new Error('That PIN is not right.');
+}
+
 function checkUser_(user) {
   const users = String(readSettings_().users || '').split(',').map(s => s.trim()).filter(Boolean);
   if (users.indexOf(user) === -1) throw new Error('Unknown user "' + user + '". Choose a name in Settings.');
@@ -307,6 +437,155 @@ function isTrue_(v) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// =====================================================================
+// Triggers. Run installTriggers() once from the editor to set them up.
+// =====================================================================
+
+/** Sets up (or resets) the three triggers. Safe to run again. */
+function installTriggers() {
+  const handlers = ['onStockEdit', 'nightlyBackup', 'weeklyAlerts'];
+  ScriptApp.getProjectTriggers()
+    .filter(t => handlers.indexOf(t.getHandlerFunction()) !== -1)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('onStockEdit').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  ScriptApp.newTrigger('nightlyBackup').timeBased().everyDays(1).atHour(2).create();
+  ScriptApp.newTrigger('weeklyAlerts').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
+  Logger.log('Triggers installed: Stock edits are logged, backups at about 2am, alerts on Monday mornings.');
+}
+
+/**
+ * Logs a hand edit to the Stock tab as a "sheet_edit" row, so hotfixes are traceable.
+ * (Only fires for people editing; the app's own writes don't trigger it.)
+ */
+function onStockEdit(e) {
+  if (!e || !e.range || e.range.getSheet().getName() !== 'Stock') return;
+  const range = e.range;
+  const stock = table_('Stock');
+  let note;
+  if (range.getNumRows() === 1 && range.getNumColumns() === 1) {
+    const header = stock.headers[range.getColumn() - 1] || 'column ' + range.getColumn();
+    note = 'Stock!' + range.getA1Notation() + ' (' + header + '): "' +
+      (e.oldValue === undefined ? '' : e.oldValue) + '" → "' + (e.value === undefined ? '' : e.value) + '"';
+  } else {
+    note = 'Stock!' + range.getA1Notation() + ': several cells changed';
+  }
+  const row = stock.rows.find(r => r._row === range.getRow());
+  appendLog_({
+    user: 'Eric', action: 'sheet_edit', wine_id: row ? row.wine_id : '',
+    note: note + (e.user && e.user.getEmail && e.user.getEmail() ? ' (' + e.user.getEmail() + ')' : ''),
+  });
+}
+
+/** Saves the whole Sheet as .xlsx in the backup_folder on Drive, keeping the newest backup_keep. */
+function nightlyBackup() {
+  const ss = SpreadsheetApp.getActive();
+  const settings = readSettings_();
+  const folderName = String(settings.backup_folder || 'Cellar backups');
+  const keep = Number(settings.backup_keep) || 30;
+  const folders = DriveApp.getFoldersByName(folderName);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+  const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx';
+  const blob = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob();
+  const day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  blob.setName('Cellar backup ' + day + '.xlsx');
+  folder.createFile(blob);
+
+  // Keep the newest `keep` backups; older ones go to the Drive bin.
+  const files = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (/^Cellar backup \d{4}-\d{2}-\d{2}\.xlsx$/.test(f.getName())) files.push(f);
+  }
+  files.sort((a, b) => b.getName().localeCompare(a.getName()));
+  files.slice(keep).forEach(f => f.setTrashed(true));
+}
+
+/** Monday email to alert_email, sent only if there's something to report. */
+function weeklyAlerts() {
+  const settings = readSettings_();
+  const to = String(settings.alert_email || '').trim();
+  if (!to) return;
+  const sections = alertSections_();
+  if (!sections.length) return;
+  const body = sections.map(s => s.title + '\n' + s.lines.map(l => '  • ' + l).join('\n')).join('\n\n');
+  MailApp.sendEmail(to, 'Cellar: ' + sections.map(s => s.title.toLowerCase()).join(', '),
+    'This week in the cellar app:\n\n' + body + '\n\nFix anything in the Sheet, or in the app.');
+}
+
+/** What the weekly email would say. Run this from the editor to preview it in the log. */
+function previewWeeklyAlerts() {
+  const sections = alertSections_();
+  Logger.log(sections.length ? JSON.stringify(sections, null, 2) : 'Nothing to report this week.');
+}
+
+function alertSections_() {
+  const wines = {};
+  table_('Wines').rows.forEach(w => { wines[w.wine_id] = w; });
+  const stock = table_('Stock').rows;
+  const settings = readSettings_();
+  const year = new Date().getFullYear();
+  const title = id => {
+    const w = wines[id];
+    return w ? (w.name + (w.vintage ? ' ' + w.vintage : '')) : id;
+  };
+  const sections = [];
+  const add = (heading, lines) => { if (lines.length) sections.push({ title: heading, lines: lines }); };
+
+  // Cellar totals per wine
+  const cellar = {};
+  stock.filter(s => s.location === 'Cellar').forEach(s => { cellar[s.wine_id] = (cellar[s.wine_id] || 0) + Number(s.qty); });
+
+  add('Drinking window has ended', Object.keys(cellar)
+    .filter(id => wines[id] && Number(wines[id].drink_to) && Number(wines[id].drink_to) < year)
+    .map(id => title(id) + ' – window ended ' + wines[id].drink_to + ', ' + cellar[id] + ' in the cellar'));
+
+  add('Last bottle in the cellar', Object.keys(cellar)
+    .filter(id => cellar[id] === 1)
+    .map(id => title(id)));
+
+  add('En barrique, due date has passed', stock
+    .filter(s => s.location === 'En Barrique' && dueHasPassed_(s.delivery_due))
+    .map(s => title(s.wine_id) + ' – ' + s.qty + ', due ' + s.delivery_due));
+
+  // Bins over capacity
+  const used = {};
+  stock.filter(s => s.location === 'Cellar').forEach(s => {
+    const w = wines[s.wine_id];
+    const slot = Number(settings['slot_' + (w && w.shape)]) || 1;
+    used[s.bin] = (used[s.bin] || 0) + Number(s.qty) * slot;
+  });
+  add('Bins over their estimated capacity', table_('Bins').rows
+    .filter(b => used[b.bin] > Number(b.capacity_75cl))
+    .map(b => b.bin + ' – about ' + Math.round(used[b.bin]) + ' in a space for ' + b.capacity_75cl));
+
+  add('Log rows marked as errors', table_('Log').rows
+    .filter(r => /error/i.test(String(r.note || '')))
+    .map(r => r.log_id + ': ' + r.note));
+
+  add('Stock still marked "Check"', stock
+    .filter(s => s.location === 'Check')
+    .map(s => title(s.wine_id) + ' – ' + s.qty + (s.note ? ' (' + s.note + ')' : '')));
+
+  return sections;
+}
+
+/** "Summer 2026", "Spring 2025", "March 2026" or "2026": has that time ended? */
+function dueHasPassed_(due) {
+  const text = String(due || '');
+  const year = Number((text.match(/(19|20)\d\d/) || [])[0]);
+  if (!year) return false;
+  const lower = text.toLowerCase();
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const seasonEnd = { spring: 5, summer: 8, autumn: 11, fall: 11, winter: 2 };   // month after which it's over (0-based)
+  let endMonth = 11;
+  Object.keys(seasonEnd).forEach(s => { if (lower.indexOf(s) !== -1) endMonth = seasonEnd[s]; });
+  months.forEach((m, i) => { if (lower.indexOf(m) !== -1) endMonth = i; });
+  const end = new Date(lower.indexOf('winter') !== -1 ? year + 1 : year, endMonth + 1, 1);
+  return new Date() >= end;
 }
 
 // ---------- For Eric: run these from the editor ----------
@@ -331,5 +610,4 @@ function checkTotals() {
     totals[r.location] = (totals[r.location] || 0) + Number(r.qty || 0);
   });
   Logger.log(JSON.stringify(totals));
-  Logger.log('Phase 0 expects: {"Cellar":747,"Reserves":1715,"En Barrique":408,"Check":20}');
 }

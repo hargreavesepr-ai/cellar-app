@@ -15,6 +15,9 @@ import { mapScreen } from './screens/map.js';
 import { binScreen } from './screens/bin.js';
 import { roomScreen } from './screens/room.js';
 import { binsScreen } from './screens/bins.js';
+import { elsewhereScreen } from './screens/elsewhere.js';
+import { historyScreen } from './screens/history.js';
+import { addScreen } from './screens/add.js';
 
 /** Shared by all screens. */
 export const app = {
@@ -28,6 +31,8 @@ export const app = {
   mapBin: '',          // the bin last tapped on the map
   pick: null,          // set while choosing a bin on the map for "Moved to…"
   roomReturn: null,    // coming back from a flat wall: which one, and a copy of it to morph
+  elsewhereQuery: '',  // the search on the Elsewhere screen
+  adminPin: '',        // set after the admin PIN is accepted; forgotten when the app closes
 };
 
 /** Use a new state from the server (after a refresh or a change). */
@@ -48,6 +53,9 @@ const routes = [
   [/^#\/map$/,          () => mapScreen()],
   [/^#\/room$/,         () => roomScreen()],
   [/^#\/bins$/,         () => binsScreen()],
+  [/^#\/elsewhere$/,    () => elsewhereScreen()],
+  [/^#\/history$/,      () => historyScreen()],
+  [/^#\/add$/,          () => addScreen()],
   [/^#\/bin\/(\w+)$/,   m => binScreen(m[1])],
 ];
 

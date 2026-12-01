@@ -30,7 +30,7 @@ export function wineByline(wine) {
 }
 
 export function bottles(n) {
-  return n === 1 ? '1 bottle' : `${n} bottles`;
+  return n === 1 ? '1 bottle' : `${Number(n).toLocaleString('en-GB')} bottles`;   // "1,715 bottles"
 }
 
 // ---------- Readiness (the B/C/T code) ----------
@@ -315,4 +315,38 @@ export function binGridPlace(bin) {
     place.colEnd = Number(span[4]);
   }
   return place;
+}
+
+// ---------- Suggesting a bin for bottles arriving in the cellar (Phase 4) ----------
+
+/**
+ * Up to 3 bins for qty bottles of a wine: bins whose default_group matches the wine's group
+ * and that have room. A bin already holding the same wine comes first; then rows by readiness
+ * (ready to drink: C, D, then B, E; not ready: F, A, then E, B).
+ * Returns [{ bin, free, sameWine }].
+ */
+export function suggestBins(wine, qty, data, exclude = '') {
+  const needed = qty * slotFor(wine, data.settings);
+  const rows = readinessCode(wine, data.settings) === 'T' ? 'FAEBCD' : 'CDBEAF';
+  const groups = b => String(b.default_group || '').split('/').map(s => s.trim());
+  const holds = b => cellarRows(wine.wine_id, data).some(s => s.bin === b.bin);
+  return data.bins
+    .filter(b => b.bin !== exclude && groups(b).includes(wine.group) && freeSpace(b.bin, data) >= needed)
+    .sort((a, b) =>
+      holds(b) - holds(a) ||
+      rows.indexOf(a.row) - rows.indexOf(b.row) ||
+      freeSpace(b.bin, data) - freeSpace(a.bin, data))
+    .slice(0, 3)
+    .map(b => ({ bin: b.bin, free: freeSpace(b.bin, data), sameWine: holds(b) }));
+}
+
+/** Plain words for where a stock row is: "C4 – chest height, …", "In reserves", "En barrique (due Summer 2026)". */
+export function placeWords(row, data) {
+  switch (row.location) {
+    case 'Cellar': return describeBin(row.bin, data.binsByCode);
+    case 'Reserves': return 'In reserves';
+    case 'En Barrique': return `En barrique${row.delivery_due ? ` (due ${row.delivery_due})` : ''}`;
+    case 'Check': return 'To be checked by Eric';
+    default: return row.location;
+  }
 }

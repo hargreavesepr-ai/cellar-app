@@ -1,19 +1,31 @@
-// The bottle screen: what the wine is, where it is, and Drunk / Moved to… / Gave away.
+// The bottle screen: what the wine is, where it is, and the things you can do with it.
+//
+//   In the cellar:          Drunk · Moved to… · Gave away
+//   In reserves/en barrique: Arrived in cellar · Sent to storage (en barrique only)
+//   Admin (PIN in Settings): Correct a count
+//
 // A change goes through small steps on this same screen:
-//   which bin (only if it's in more than one) → how many → (for Moved) which bin to → save.
+//   which one (only if there's a choice) → how many → (for a move) which bin → save.
 
 import { app, setState } from '../app.js';
 import * as store from '../store.js';
 import {
-  wineTitle, wineByline, readinessCode, READINESS_WORDS, cellarRows, describeBin, sumQty, bottles,
-  elsewhereLine, normaliseBinCode, freeSpace, slotFor,
+  wineTitle, wineByline, readinessCode, READINESS_WORDS, describeBin, sumQty, bottles,
+  normaliseBinCode, freeSpace, slotFor, placeWords, suggestBins,
 } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
 
-const ACTION_WORDS = {
-  drunk: { button: 'Drunk', verb: 'drunk' },
-  gave_away: { button: 'Gave away', verb: 'given away' },
-  moved: { button: 'Moved to…', verb: 'moved' },
+const inCellar = s => s.location === 'Cellar';
+const inStorage = s => s.location === 'Reserves' || s.location === 'En Barrique';
+
+/** What each change is called, which stock rows it applies to, and whether it needs a bin. */
+const ACTIONS = {
+  drunk:           { button: 'Drunk', verb: 'drunk', rows: inCellar },
+  moved:           { button: 'Moved to…', verb: 'moved', rows: inCellar, needsBin: true },
+  gave_away:       { button: 'Gave away', verb: 'given away', rows: inCellar },
+  arrived:         { button: 'Arrived in cellar', verb: 'arrived', rows: inStorage, needsBin: true },
+  sent_to_storage: { button: 'Sent to storage', verb: 'sent to storage', rows: s => s.location === 'En Barrique' },
+  adjusted:        { button: 'Correct a count', verb: 'counted', rows: () => true, admin: true },
 };
 
 let flow = null;   // the change in progress, or null
@@ -34,9 +46,15 @@ export function bottleScreen(wineId) {
   draw(wineId);
 }
 
+function stockRows(wineId) {
+  const order = { Cellar: 0, Reserves: 1, 'En Barrique': 2, Check: 3 };
+  return (app.data.stockByWine[wineId] || []).slice().sort((a, b) =>
+    order[a.location] - order[b.location] || String(a.bin).localeCompare(String(b.bin), 'en', { numeric: true }));
+}
+
 /** Once the bin to move to is known: check it, then ask to confirm (or warn that it looks full). */
 function afterBinChosen(wine) {
-  if (flow.toBin === flow.row.bin) {
+  if (flow.toBin === flow.row.bin && flow.row.location === 'Cellar') {
     flow.step = 'to';
     flow.error = `${flow.qty === 1 ? 'It is' : 'They are'} already in bin ${flow.toBin}.`;
     return;
@@ -54,12 +72,13 @@ function draw(wineId) {
     return;
   }
 
-  const rows = cellarRows(wineId, data);
+  const rows = stockRows(wineId);
+  const cellar = rows.filter(inCellar);
+  const elsewhere = rows.filter(s => !inCellar(s));
   const code = readinessCode(wine, data.settings);
   const windowText = wine.drink_from && wine.drink_to
     ? (wine.drink_from === wine.drink_to ? `Best drunk in ${wine.drink_from}` : `Best drunk ${wine.drink_from} to ${wine.drink_to}`)
     : '';
-  const other = elsewhereLine(wineId, data);
 
   const about = `
     <section class="wine-head">
@@ -69,19 +88,18 @@ function draw(wineId) {
     ${windowText ? `<p class="quiet">${esc(windowText)}</p>` : ''}
     </section>`;
 
-  const where = rows.length
-    ? `<h2>In the cellar: ${esc(bottles(sumQty(rows)))}</h2>
-       <ul class="bin-list">${rows.map(s => `
-         <li><strong>${esc(describeBin(s.bin, data.binsByCode))}</strong><br>${esc(bottles(Number(s.qty)))}</li>`).join('')}
-       </ul>`
-    : `<h2>None in the cellar</h2>`;
+  const list = items => `<ul class="bin-list">${items.map(s => `
+    <li><strong>${esc(placeWords(s, data))}</strong><br>${esc(bottles(Number(s.qty)))}</li>`).join('')}</ul>`;
+
+  const where = `
+    ${cellar.length ? `<h2>In the cellar: ${esc(bottles(sumQty(cellar)))}</h2>${list(cellar)}` : '<h2>None in the cellar</h2>'}
+    ${elsewhere.length ? `<h2>Elsewhere: ${esc(bottles(sumQty(elsewhere)))}</h2>${list(elsewhere)}` : ''}`;
 
   show(`
     ${header()}
     ${about}
     ${where}
-    ${other ? `<p class="quiet">${esc(other)}</p>` : ''}
-    <div id="flow">${rows.length ? flowHtml(wine, rows) : ''}</div>
+    <div id="flow">${flowHtml(wine, rows)}</div>
   `);
   bindBack();
   bindFlow(wine, rows);
@@ -100,84 +118,100 @@ function bindBack() {
 
 // ---------- The steps of a change ----------
 
-function flowHtml(wine, rows) {
-  if (!flow) {
-    return `
-      <div class="actions">
-        <button class="btn btn-primary btn-huge" data-start="drunk">Drunk</button>
-        <button class="btn btn-secondary btn-huge" data-start="moved">Moved to…</button>
-        <button class="btn btn-secondary btn-huge" data-start="gave_away">Gave away</button>
-      </div>`;
-  }
+/** The buttons for the changes that make sense for this wine. */
+function startButtons(rows) {
+  const available = Object.entries(ACTIONS)
+    .filter(([, a]) => (!a.admin || app.adminPin) && rows.some(a.rows))
+    .map(([id]) => id);
+  if (!available.length) return '';
+  const primary = available.includes('drunk') ? 'drunk' : available[0];
+  return `
+    <div class="actions">
+      ${available.map(id => `
+        <button class="btn ${id === primary ? 'btn-primary' : 'btn-secondary'} btn-huge" data-start="${id}">${esc(ACTIONS[id].button)}</button>`).join('')}
+    </div>`;
+}
 
-  const words = ACTION_WORDS[flow.action];
+function flowHtml(wine, rows) {
+  if (!flow) return startButtons(rows);
+
+  const a = ACTIONS[flow.action];
   const cancel = `<button class="btn btn-secondary js-cancel">Cancel</button>`;
   const error = messageBox(flow.error);
+  const choices = rows.filter(a.rows);
 
   if (flow.step === 'bin') {
     return `
       <section class="step">
-        <h2>${esc(words.button)} – which bin is it from?</h2>
-        ${rows.map(s => `
+        <h2>${esc(a.button)} – which ones?</h2>
+        ${choices.map(s => `
           <button class="btn btn-choice" data-bin-row="${esc(s.stock_id)}">
-            ${esc(describeBin(s.bin, app.data.binsByCode))} <span class="quiet">(${esc(bottles(Number(s.qty)))})</span>
+            ${esc(placeWords(s, app.data))} <span class="quiet">(${esc(bottles(Number(s.qty)))})</span>
           </button>`).join('')}
         ${cancel}
       </section>`;
   }
 
   const row = flow.row;
-  const max = Number(row.qty);
-  const stepper = `
-    <div class="stepper">
-      <button class="btn btn-step js-minus" aria-label="One fewer" ${flow.qty <= 1 ? 'disabled' : ''}>–</button>
-      <span class="stepper-value" aria-live="polite">${esc(bottles(flow.qty))}</span>
-      <button class="btn btn-step js-plus" aria-label="One more" ${flow.qty >= max ? 'disabled' : ''}>+</button>
-    </div>`;
+  const from = row.location === 'Cellar' ? `from ${row.bin}` : row.location === 'Reserves' ? 'from reserves' : 'from en barrique';
 
-  if (flow.step === 'qty' && flow.action !== 'moved') {
+  if (flow.action === 'adjusted') {
     return `
       <section class="step">
-        <h2>How many bottles ${esc(words.verb)}?</h2>
-        ${stepper}
+        <h2>How many are really there? <span class="quiet">(${esc(placeWords(row, app.data))})</span></h2>
+        ${stepper(flow.qty, 0, 9999, true)}
         ${error}
-        <button class="btn btn-go js-save">${esc(words.button)} – ${esc(bottles(flow.qty))} from ${esc(row.bin)}</button>
+        <button class="btn btn-go js-save" ${flow.qty === Number(row.qty) ? 'disabled' : ''}>Set the count to ${flow.qty}</button>
         ${cancel}
       </section>`;
   }
 
-  if (flow.step === 'qty') {   // moved
+  const max = Number(row.qty);
+  if (flow.step === 'qty') {
     return `
       <section class="step">
-        <h2>How many bottles are you moving from ${esc(row.bin)}?</h2>
-        ${stepper}
-        <button class="btn btn-go js-next">Next</button>
+        <h2>How many bottles ${a.needsBin ? `are ${esc(a.verb === 'arrived' ? 'arriving' : 'moving')} ${esc(from)}` : esc(a.verb)}?</h2>
+        ${stepper(flow.qty, 1, max)}
+        ${error}
+        ${a.needsBin
+          ? `<button class="btn btn-go js-next">Next</button>`
+          : `<button class="btn btn-go js-save">${esc(a.button)} – ${esc(bottles(flow.qty))} ${esc(from)}</button>`}
         ${cancel}
       </section>`;
   }
 
   if (flow.step === 'to') {
+    const suggestions = flow.action === 'arrived' ? suggestBins(wine, flow.qty, app.data) : [];
     return `
       <section class="step">
         <h2>Which bin ${flow.qty === 1 ? 'is it' : 'are they'} going to?</h2>
+        ${suggestions.length ? `
+          <p class="quiet">Suggested for ${esc(wine.group)}:</p>
+          ${suggestions.map(s => `
+            <button class="btn btn-choice" data-suggest="${esc(s.bin)}">
+              <span>${esc(describeBin(s.bin, app.data.binsByCode))}<br>
+              <span class="quiet">${s.free} free${s.sameWine ? ' · this wine is already here' : ''}</span></span>
+            </button>`).join('')}` : ''}
+        ${flow.action === 'arrived' && !suggestions.length ? `<p class="quiet">No ${esc(wine.group)} bin has room for ${flow.qty === 1 ? 'it' : 'them'} – choose one on the map.</p>` : ''}
         <button class="btn btn-primary btn-huge js-pick-map">Choose on the map</button>
         <label class="field-label" for="to-bin">Or type the bin code, for example D4</label>
         <input id="to-bin" class="search bin-input" type="text" autocomplete="off" autocorrect="off"
                autocapitalize="characters" spellcheck="false" maxlength="4" enterkeyhint="done"
                value="${esc(flow.toBin)}">
         ${error}
-        <button class="btn btn-go js-check-bin">Move ${esc(bottles(flow.qty))} to this bin</button>
+        <button class="btn btn-go js-check-bin">${flow.action === 'arrived' ? 'Put' : 'Move'} ${esc(bottles(flow.qty))} in this bin</button>
         ${cancel}
       </section>`;
   }
 
+  const verb = flow.action === 'arrived' ? 'Put' : 'Move';
   if (flow.step === 'confirm') {
     return `
       <section class="step">
-        <h2>Move ${esc(bottles(flow.qty))} from ${esc(row.bin)} to ${esc(flow.toBin)}?</h2>
+        <h2>${verb} ${esc(bottles(flow.qty))} ${esc(from)} in ${esc(flow.toBin)}?</h2>
         <p>${esc(describeBin(flow.toBin, app.data.binsByCode))}</p>
         ${error}
-        <button class="btn btn-go js-save">Yes, move ${flow.qty === 1 ? 'it' : 'them'} to ${esc(flow.toBin)}</button>
+        <button class="btn btn-go js-save">Yes, ${verb.toLowerCase()} ${flow.qty === 1 ? 'it' : 'them'} in ${esc(flow.toBin)}</button>
         <button class="btn btn-secondary js-other-bin">No, choose another bin</button>
       </section>`;
   }
@@ -194,12 +228,28 @@ function flowHtml(wine, rows) {
   return '';
 }
 
+/** – n + buttons. For a count, the number is shown on its own ("4") rather than "4 bottles". */
+function stepper(value, min, max, plain = false) {
+  return `
+    <div class="stepper">
+      <button class="btn btn-step js-minus" aria-label="One fewer" ${value <= min ? 'disabled' : ''}>–</button>
+      <span class="stepper-value" aria-live="polite">${esc(plain ? String(value) : bottles(value))}</span>
+      <button class="btn btn-step js-plus" aria-label="One more" ${value >= max ? 'disabled' : ''}>+</button>
+    </div>`;
+}
+
 function bindFlow(wine, rows) {
   const redraw = () => draw(wine.wine_id);
 
   on('[data-start]', e => {
     const action = e.currentTarget.dataset.start;
-    flow = { action, step: rows.length > 1 ? 'bin' : 'qty', row: rows.length > 1 ? null : rows[0], qty: 1, toBin: '', error: '' };
+    const choices = rows.filter(ACTIONS[action].rows);
+    const row = choices.length === 1 ? choices[0] : null;
+    flow = {
+      action, row, toBin: '', error: '',
+      step: row ? 'qty' : 'bin',
+      qty: action === 'adjusted' && row ? Number(row.qty) : 1,
+    };
     redraw();
     document.getElementById('flow').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -207,12 +257,21 @@ function bindFlow(wine, rows) {
   on('[data-bin-row]', e => {
     flow.row = rows.find(s => s.stock_id === e.currentTarget.dataset.binRow);
     flow.step = 'qty';
+    if (flow.action === 'adjusted') flow.qty = Number(flow.row.qty);
     redraw();
   });
-  on('.js-minus', () => { flow.qty = Math.max(1, flow.qty - 1); redraw(); });
-  on('.js-plus', () => { flow.qty = Math.min(Number(flow.row.qty), flow.qty + 1); redraw(); });
-  on('.js-next', () => { flow.step = 'to'; flow.error = ''; redraw(); focusBinInput(); });
-  on('.js-other-bin', () => { flow.step = 'to'; flow.error = ''; redraw(); focusBinInput(); });
+  const limits = () => (flow.action === 'adjusted' ? [0, 9999] : [1, Number(flow.row.qty)]);
+  on('.js-minus', () => { flow.qty = Math.max(limits()[0], flow.qty - 1); redraw(); });
+  on('.js-plus', () => { flow.qty = Math.min(limits()[1], flow.qty + 1); redraw(); });
+  on('.js-next', () => { flow.step = 'to'; flow.error = ''; redraw(); });
+  on('.js-other-bin', () => { flow.step = 'to'; flow.error = ''; redraw(); });
+
+  on('[data-suggest]', e => {
+    flow.toBin = e.currentTarget.dataset.suggest;
+    flow.error = '';
+    afterBinChosen(wine);
+    redraw();
+  });
 
   on('.js-check-bin', () => {
     const typed = document.getElementById('to-bin').value;
@@ -233,11 +292,14 @@ function bindFlow(wine, rows) {
   });
 
   on('.js-pick-map', () => {
+    const fromBin = flow.row.location === 'Cellar' ? flow.row.bin : '';
+    const first = flow.action === 'arrived' ? suggestBins(wine, flow.qty, app.data)[0] : null;
     app.pick = {
-      wineId: wine.wine_id, title: wineTitle(wine), qty: flow.qty, fromBin: flow.row.bin,
+      wineId: wine.wine_id, title: wineTitle(wine), qty: flow.qty, fromBin,
       needed: flow.qty * slotFor(wine, app.data.settings), flow, chosen: '',
     };
     app.mapView = '';
+    if (first) app.mapBin = first.bin;            // open the map on the wall of the best suggestion
     go('#/map');
   });
 
@@ -258,13 +320,17 @@ function focusBinInput() {
 
 async function save(wine, button) {
   const restore = busyButton(button);
-  const fields = { stock_id: flow.row.stock_id, qty: flow.qty };
-  if (flow.action === 'moved') fields.to_bin = flow.toBin;
+  const row = flow.row;
+  const fields = { stock_id: row.stock_id };
+  if (flow.action === 'adjusted') Object.assign(fields, { new_qty: flow.qty, pin: app.adminPin });
+  else fields.qty = flow.qty;
+  if (ACTIONS[flow.action].needsBin) fields.to_bin = flow.toBin;
   try {
     const reply = await store.send(flow.action, fields);
     app.last = {
-      action: flow.action, wine_id: wine.wine_id, qty: flow.qty,
-      fromBin: flow.row.bin, toBin: flow.toBin, log_id: reply.log_id,
+      action: flow.action, wine_id: wine.wine_id, qty: flow.qty, log_id: reply.log_id,
+      fromLocation: row.location, fromBin: row.bin || '', fromQty: Number(row.qty),
+      toBin: flow.toBin, due: row.delivery_due || '',
     };
     setState(reply.state);
     flow = null;
