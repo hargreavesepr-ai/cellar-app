@@ -299,6 +299,12 @@ Finish and test each phase before starting the next. Dad can use the app from th
 
 - Tasting notes and ratings view, "what we drank this year", and a print view of each wall.
 
+**After the app is finished – bin naming (Eric's request, 1 Dec 2026)**
+
+- Bin codes are row letter + column number (C4 = row C, column 4), the opposite of Excel, and Eric finds that unintuitive. He wants to switch to Excel style: column letter + row number.
+- Decide the approach with Eric before doing anything. The risk is that the same code means two different bins: today's C4 would become D3, and today's D3 would become C4. Dad may know the old codes from the Spiral Cellars drawing.
+- It touches the Bins tab (`bin`, `spans`), every Stock `bin` value, the Log's `from_bin`/`to_bin` history, this file's room description, and the map, descriptions and bin-code typing in the app. Do it as one change with a written mapping, in the Sheet, never by re-importing the workbook.
+
 ---
 
 ## The data and Dad's checks
