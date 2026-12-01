@@ -1,7 +1,7 @@
 // Find a bottle: one big search box. "beaumont 2011" and "Beaumont" both work.
 
 import { app } from '../app.js';
-import { search, wineTitle, cellarRows, elsewhereLine, bottles } from '../rules.js';
+import { search, wineTitle, wineByline, cellarRows, elsewhereLine, bottles } from '../rules.js';
 import { esc, show, topBar, go, main } from '../ui.js';
 
 export function findScreen() {
@@ -43,6 +43,7 @@ function showResults() {
     return `
       <button class="card result ${inCellar ? '' : 'result-elsewhere'}" data-wine="${esc(wine.wine_id)}">
         <span class="card-title">${esc(wineTitle(wine))}</span>
+        ${wineByline(wine) ? `<span class="card-quiet">${esc(wineByline(wine))}</span>` : ''}
         ${inCellar
           ? `<span class="card-where">${esc(bottles(inCellar))} in the cellar – ${esc(bins)}</span>`
           : ''}

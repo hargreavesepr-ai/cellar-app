@@ -18,6 +18,17 @@ export function wineTitle(wine) {
   return wine.vintage ? `${wine.name} ${wine.vintage}` : wine.name;
 }
 
+/**
+ * The producer and appellation, when the name doesn't already say them:
+ * "Vintage Port (half) 2011" → "Dow's · Port". Tells apart wines with the same name.
+ */
+export function wineByline(wine) {
+  const name = plain(wine.name);
+  return [wine.producer, wine.appellation]
+    .filter(part => part && !name.includes(plain(part)))
+    .join(' · ');
+}
+
 export function bottles(n) {
   return n === 1 ? '1 bottle' : `${n} bottles`;
 }
@@ -240,4 +251,68 @@ export function elsewhereLine(wineId, data) {
     parts.push(`En barrique: ${sumQty(barrique)}${due ? ` (due ${due})` : ''}`);
   }
   return parts.join(' · ');
+}
+
+// ---------- The cellar map (Phase 2) ----------
+
+/**
+ * Which colour a wine counts as on the map:
+ *   'soon'     green – at its best, or its window ends by next year
+ *   'well'     amber – drinking well
+ *   'notready' blue  – not ready yet
+ *   ''         no dates, so no colour
+ */
+export function drinkCategory(wine, settings) {
+  const code = readinessCode(wine, settings);
+  if (code === 'T') return 'notready';
+  if (code === 'C') return 'soon';
+  if (code === 'B') {
+    const to = num(wine.drink_to);
+    return to !== null && to <= thisYear() + 1 ? 'soon' : 'well';
+  }
+  return '';
+}
+
+export const CATEGORY_WORDS = {
+  soon: 'Drink soon',
+  well: 'Drinking well',
+  notready: 'Not ready yet',
+  empty: 'Empty',
+};
+
+/** The cellar stock in one bin, biggest first: [{row, wine}] */
+export function binContents(binCode, data) {
+  return data.stock
+    .filter(s => s.location === 'Cellar' && s.bin === binCode && Number(s.qty) > 0)
+    .map(s => ({ row: s, wine: data.winesById[s.wine_id] }))
+    .filter(x => x.wine)
+    .sort((a, b) => Number(b.row.qty) - Number(a.row.qty) || wineTitle(a.wine).localeCompare(wineTitle(b.wine)));
+}
+
+/** The colour that covers most of a bin's bottles: 'soon', 'well', 'notready', 'empty' or '' (unknown). */
+export function binCategory(binCode, data) {
+  const contents = binContents(binCode, data);
+  if (contents.length === 0) return 'empty';
+  const totals = {};
+  for (const { row, wine } of contents) {
+    const cat = drinkCategory(wine, data.settings);
+    if (cat) totals[cat] = (totals[cat] || 0) + Number(row.qty);
+  }
+  let best = '';
+  for (const cat of ['soon', 'well', 'notready']) {       // on a tie, the more urgent colour wins
+    if ((totals[cat] || 0) > (totals[best] || 0)) best = cat;
+  }
+  return best;
+}
+
+/** Grid position of a bin on its wall: rows A–F are 1–6; "spans" such as B7–C8 make it bigger. */
+export function binGridPlace(bin) {
+  const rowNum = r => 'ABCDEF'.indexOf(r) + 1;
+  const place = { row: rowNum(bin.row), col: Number(bin.col), rowEnd: rowNum(bin.row), colEnd: Number(bin.col) };
+  const span = String(bin.spans || '').match(/^([A-F])(\d+)\s*[–-]\s*([A-F])(\d+)$/);
+  if (span) {
+    place.rowEnd = rowNum(span[3]);
+    place.colEnd = Number(span[4]);
+  }
+  return place;
 }

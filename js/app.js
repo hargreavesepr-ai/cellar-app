@@ -11,6 +11,8 @@ import { doneScreen } from './screens/done.js';
 import { menuScreen } from './screens/menu.js';
 import { settingsScreen } from './screens/settings.js';
 import { setupScreen } from './screens/setup.js';
+import { mapScreen } from './screens/map.js';
+import { binScreen } from './screens/bin.js';
 
 /** Shared by all screens. */
 export const app = {
@@ -20,6 +22,9 @@ export const app = {
   last: null,          // the last change made, for the Done screen and Undo
   findQuery: '',       // kept so Back returns to the same search
   homeFilter: 'All',
+  mapView: '',         // which wall the map shows
+  mapBin: '',          // the bin last tapped on the map
+  pick: null,          // set while choosing a bin on the map for "Moved to…"
 };
 
 /** Use a new state from the server (after a refresh or a change). */
@@ -37,6 +42,8 @@ const routes = [
   [/^#\/menu$/,         () => menuScreen()],
   [/^#\/settings$/,     () => settingsScreen()],
   [/^#\/setup$/,        () => setupScreen()],
+  [/^#\/map$/,          () => mapScreen()],
+  [/^#\/bin\/(\w+)$/,   m => binScreen(m[1])],
 ];
 
 export function currentRoute() {

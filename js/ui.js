@@ -21,11 +21,17 @@ export function main() {
   return document.getElementById('main');
 }
 
-/** Puts a screen on the page and scrolls back to the top. */
-export function show(html) {
+/**
+ * Puts a screen on the page and scrolls back to the top.
+ * { wide: true } lets the screen use the whole width (the map on an iPad).
+ */
+export function show(html, { wide = false } = {}) {
   const el = main();
+  const sameScreen = el.dataset.hash === location.hash;
   el.innerHTML = html;
-  window.scrollTo(0, 0);
+  el.dataset.hash = location.hash;
+  el.classList.toggle('page-wide', wide);
+  if (!sameScreen) window.scrollTo(0, 0);   // redrawing the same screen keeps your place
   return el;
 }
 

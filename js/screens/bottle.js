@@ -5,7 +5,7 @@
 import { app, setState } from '../app.js';
 import * as store from '../store.js';
 import {
-  wineTitle, readinessCode, READINESS_WORDS, cellarRows, describeBin, sumQty, bottles,
+  wineTitle, wineByline, readinessCode, READINESS_WORDS, cellarRows, describeBin, sumQty, bottles,
   elsewhereLine, normaliseBinCode, freeSpace, slotFor,
 } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
@@ -20,7 +20,29 @@ let flow = null;   // the change in progress, or null
 
 export function bottleScreen(wineId) {
   flow = null;
+  // Coming back from choosing a bin on the map: carry on with the move.
+  const pick = app.pick;
+  if (pick && pick.wineId === wineId) {
+    app.pick = null;
+    flow = pick.flow;
+    if (pick.chosen) {
+      flow.toBin = pick.chosen;
+      flow.error = '';
+      afterBinChosen(app.data.winesById[wineId]);
+    }
+  }
   draw(wineId);
+}
+
+/** Once the bin to move to is known: check it, then ask to confirm (or warn that it looks full). */
+function afterBinChosen(wine) {
+  if (flow.toBin === flow.row.bin) {
+    flow.step = 'to';
+    flow.error = `${flow.qty === 1 ? 'It is' : 'They are'} already in bin ${flow.toBin}.`;
+    return;
+  }
+  const needed = flow.qty * slotFor(wine, app.data.settings);
+  flow.step = needed > freeSpace(flow.toBin, app.data) ? 'full' : 'confirm';
 }
 
 function draw(wineId) {
@@ -41,7 +63,7 @@ function draw(wineId) {
 
   const about = `
     <h1 class="wine-name">${esc(wine.name)}</h1>
-    <p class="wine-sub">${esc([wine.vintage || 'Non-vintage', wine.appellation || wine.region].filter(Boolean).join(' · '))}</p>
+    <p class="wine-sub">${esc([wine.vintage || 'Non-vintage', wineByline(wine) || wine.region].filter(Boolean).join(' · '))}</p>
     ${code ? `<p class="chip chip-${code}">${esc(READINESS_WORDS[code])}</p>` : ''}
     ${windowText ? `<p class="quiet">${esc(windowText)}</p>` : ''}`;
 
@@ -135,14 +157,26 @@ function flowHtml(wine, rows) {
   if (flow.step === 'to') {
     return `
       <section class="step">
-        <h2>Which bin are ${flow.qty === 1 ? 'it' : 'they'} going to?</h2>
-        <label class="field-label" for="to-bin">Bin code, for example D4</label>
+        <h2>Which bin ${flow.qty === 1 ? 'is it' : 'are they'} going to?</h2>
+        <button class="btn btn-primary btn-huge js-pick-map">Choose on the map</button>
+        <label class="field-label" for="to-bin">Or type the bin code, for example D4</label>
         <input id="to-bin" class="search bin-input" type="text" autocomplete="off" autocorrect="off"
                autocapitalize="characters" spellcheck="false" maxlength="4" enterkeyhint="done"
                value="${esc(flow.toBin)}">
         ${error}
-        <button class="btn btn-go js-check-bin">Move ${esc(bottles(flow.qty))} here</button>
+        <button class="btn btn-go js-check-bin">Move ${esc(bottles(flow.qty))} to this bin</button>
         ${cancel}
+      </section>`;
+  }
+
+  if (flow.step === 'confirm') {
+    return `
+      <section class="step">
+        <h2>Move ${esc(bottles(flow.qty))} from ${esc(row.bin)} to ${esc(flow.toBin)}?</h2>
+        <p>${esc(describeBin(flow.toBin, app.data.binsByCode))}</p>
+        ${error}
+        <button class="btn btn-go js-save">Yes, move ${flow.qty === 1 ? 'it' : 'them'} to ${esc(flow.toBin)}</button>
+        <button class="btn btn-secondary js-other-bin">No, choose another bin</button>
       </section>`;
   }
 
@@ -189,14 +223,20 @@ function bindFlow(wine, rows) {
       redraw(); focusBinInput(); return;
     }
     flow.toBin = code;
-    if (code === flow.row.bin) {
-      flow.error = `${flow.qty === 1 ? 'It is' : 'They are'} already in bin ${code}.`;
-      redraw(); focusBinInput(); return;
-    }
     flow.error = '';
-    const needed = flow.qty * slotFor(wine, app.data.settings);
-    if (needed > freeSpace(code, app.data)) { flow.step = 'full'; redraw(); return; }
-    save(wine, document.querySelector('.js-check-bin'));
+    afterBinChosen(wine);
+    if (flow.step === 'confirm') { save(wine, document.querySelector('.js-check-bin')); return; }  // typed bins: the button was the confirmation
+    redraw();
+    if (flow.step === 'to') focusBinInput();
+  });
+
+  on('.js-pick-map', () => {
+    app.pick = {
+      wineId: wine.wine_id, title: wineTitle(wine), qty: flow.qty, fromBin: flow.row.bin,
+      needed: flow.qty * slotFor(wine, app.data.settings), flow, chosen: '',
+    };
+    app.mapView = '';
+    go('#/map');
   });
 
   on('.js-save', e => save(wine, e.currentTarget));

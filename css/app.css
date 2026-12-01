@@ -81,6 +81,7 @@ p  { margin: 10px 0; }
 }
 
 .actions { display: grid; gap: 14px; margin: 20px 0; }
+@media (min-width: 560px) { .actions-2 { grid-template-columns: 1fr 1fr; } }
 
 /* ---------- Top bar ---------- */
 
@@ -128,8 +129,9 @@ p  { margin: 10px 0; }
   cursor: pointer;
 }
 .card:active { background: #f3eee8; }
-.card-C { border-left-color: var(--soon); }
-.card-B { border-left-color: var(--well); }
+.card.cat-soon { border-left-color: var(--soon); }
+.card.cat-well { border-left-color: var(--well); }
+.card.cat-notready { border-left-color: var(--notready); }
 .card-title { font-weight: 700; font-size: 23px; }
 .card-reason { font-weight: 600; }
 .card-where { color: var(--text); }
@@ -217,6 +219,100 @@ p  { margin: 10px 0; }
 }
 
 .version { margin-top: 40px; font-size: 18px; }
+
+/* ---------- Cellar map (Phase 2) ---------- */
+
+.page.page-wide { max-width: 1280px; }
+
+.pick-help { background: var(--warn-bg); border: 3px solid var(--warn-line); border-radius: 12px; padding: 12px 16px; }
+
+.wall-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.btn-tab { min-height: 56px; font-size: 20px; color: var(--text); border-color: var(--line); }
+.btn-tab.is-on { background: var(--wine); border-color: var(--wine); color: #fff; }
+.wall-note { margin-top: 0; }
+
+.wall {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 3px solid var(--quiet);
+  border-radius: 12px;
+  background: #efe8df;
+}
+.row-label {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 22px; color: var(--quiet);
+}
+.worktop {
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: #8a7a69;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
+.tile-cell { display: flex; min-width: 0; container-type: inline-size; }
+
+/* readiness colours: pale fill + strong border, with the words in the legend */
+.cat-soon     { --cat-fill: #dff0e1; --cat-line: var(--soon); }
+.cat-well     { --cat-fill: #fbecc9; --cat-line: var(--well); }
+.cat-notready { --cat-fill: #dde8f7; --cat-line: var(--notready); }
+.cat-empty    { --cat-fill: #e6e3df; --cat-line: #9b948c; }
+.cat-unknown  { --cat-fill: #ffffff; --cat-line: var(--line); }
+
+.tile {
+  flex: 1;
+  min-width: 0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+  padding: 6px;
+  border: 3px solid var(--cat-line);
+  border-radius: 10px;
+  background: var(--cat-fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.tile:active { filter: brightness(0.95); }
+.tile-code { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.tile-count { font-weight: 700; }
+.tile-wine, .tile-more { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-more { color: var(--quiet); }
+.tile-free { margin-top: auto; font-weight: 700; }
+.tile.is-dim { opacity: 0.4; }
+.tile-note { font-weight: 800; color: var(--wine); }
+
+/* Narrow tiles (phones) show just the code, the count and the free space; tap for the wines. */
+@container (max-width: 130px) {
+  .tile-wine, .tile-more { display: none; }
+}
+@container (max-width: 84px) {
+  .tile-word { display: none; }
+  .tile-code { font-size: 23px; }
+}
+.tile.is-from { outline: 4px dashed var(--wine); outline-offset: -7px; }
+.tile.is-selected { box-shadow: 0 0 0 5px var(--wine); }
+
+.door { font-weight: 700; color: var(--quiet); margin: 8px 4px; }
+.door-right { text-align: right; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; font-size: 20px; }
+.legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.swatch { width: 26px; height: 26px; border-radius: 6px; border: 3px solid var(--cat-line); background: var(--cat-fill); }
+
+.bin-title { margin-top: 8px; }
+
+/* iPad: the map and the bin contents side by side */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.bin-panel {
+  position: sticky; top: 12px;
+  max-height: calc(100vh - 24px); overflow-y: auto;
+  background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 6px 16px 16px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
