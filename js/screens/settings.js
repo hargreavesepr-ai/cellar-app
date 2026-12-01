@@ -10,7 +10,9 @@ let message = { text: '', kind: 'ok' };
 
 // [setting, words on the button, size the words are shown at]
 const SIZES = [
-  ['standard', 'Standard', 22],
+  ['smallest', 'Smallest', 16],
+  ['smaller', 'Smaller', 19],
+  ['standard', 'Standard (Dad)', 22],
   ['larger', 'Larger', 25],
   ['largest', 'Largest', 28],
 ];

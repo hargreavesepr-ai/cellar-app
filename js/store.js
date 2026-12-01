@@ -19,7 +19,7 @@ export const setKey = key => localStorage.setItem(KEYS.key, key.trim());
 export const getUser = () => localStorage.getItem(KEYS.user) || '';
 export const setUser = user => localStorage.setItem(KEYS.user, user);
 
-/** Text size for this device: 'standard', 'larger' or 'largest'. */
+/** Text size for this device: 'smallest', 'smaller', 'standard', 'larger' or 'largest'. */
 export const getTextSize = () => localStorage.getItem(KEYS.textSize) || 'standard';
 export function setTextSize(size) {
   localStorage.setItem(KEYS.textSize, size);

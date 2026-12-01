@@ -2,7 +2,8 @@
    The rules for Dad: body text at least 20px, buttons at least 56px tall, high contrast.
 
    Sizes are in rem, so the Text size setting (Settings) scales everything together:
-   1rem is 22px at "Standard", 25px at "Larger" and 28px at "Largest". 0.91rem = 20px at Standard. */
+   1rem is 22px at "Standard", 25px at "Larger" and 28px at "Largest". 0.91rem = 20px at Standard.
+   "Smaller" (19px) and "Smallest" (16px) are for other people's phones, not Dad's. */
 
 :root {
   --bg: #f8f3ec;
@@ -33,10 +34,22 @@
 /* ---------- Text size (set in Settings) ---------- */
 
 html { font-size: 22px; -webkit-text-size-adjust: 100%; }
+html[data-text-size="smallest"] { font-size: 16px; }
+html[data-text-size="smaller"]  { font-size: 19px; }
 html[data-text-size="larger"]  { font-size: 25px; }
 html[data-text-size="largest"] { font-size: 28px; }
 
 * { box-sizing: border-box; }
+
+/* The strip behind the phone's clock and battery icons (they're white): always wine red. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top);
+  background: var(--wine);
+  z-index: 40;
+}
 
 body {
   margin: 0;
@@ -143,9 +156,10 @@ p  { margin: 10px 0; }
   margin: calc(-12px - env(safe-area-inset-top)) -18px 0;
   padding: calc(env(safe-area-inset-top) + 18px) 22px 26px;
   border-radius: 0 0 28px 28px;
+  /* starts exactly at the wine red of the status strip above it, so there's no seam */
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 60%),
-    linear-gradient(160deg, #8e2a38 0%, var(--wine) 45%, #4e111b 100%);
+    radial-gradient(90% 80% at 100% 100%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, var(--wine) 0%, #5c1621 100%);
   color: #fff;
   box-shadow: var(--shadow-lift);
 }

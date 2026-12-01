@@ -11,6 +11,7 @@ This file is the plan. Build to it, one phase at a time (see **Build phases**), 
 **Dad** is older and not technical. Every screen must pass these rules:
 
 - **Big and plain.** Body text at least 20px, buttons at least 56px tall, high contrast, no tiny icons without a word next to them.
+  - The Text size setting is per device. Standard (the default) and larger keep these rules. Eric asked for two smaller sizes (Smaller, Smallest) for other people's phones; never set them on Dad's.
 - **One job per screen.** No hidden gestures (nothing that only works by swiping or long-pressing).
 - **Say what happened.** After every change, show a plain sentence such as "Done – 1 bottle of Château Labégorce 2005 drunk. 5 left in bin C4." Show a large **Undo** button with it.
 - **Describe bins in words, not just codes.** For example, "C4 – chest height, 4th bin along the left wall". The wording comes from the Bins tab: see **Describing a bin**.
