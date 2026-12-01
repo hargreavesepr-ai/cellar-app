@@ -92,7 +92,7 @@ The workbook already has these tabs and columns. Treat the column names as fixed
 **Bins**: all 51 bins in the wine room.
 
 - `bin`, `wall` (Left, End or Right), `row` (A–F), `col` (1–12).
-- `kind`: Half bin, Standard bin, Corner bin, Display panel or Double bin.
+- `kind`: Half bin, Standard bin, Corner bin, Display panel or Display wedges. (The drawing's "Double bin" at D7 was never built; see **The room**.)
 - `capacity_75cl`: how many standard Bordeaux bottles the bin holds.
 - `height`: wording such as "Chest (≈1.35 m)".
 - `spans`: B7 covers B7–C8 and D7 covers D7–D8.
@@ -230,8 +230,9 @@ The walls in walking order from the door:
   - Columns 2–6 are standard bins in rows A–F.
 - **End wall** (facing you as you walk in): columns 7–8.
   - A7 and A8 are standard bins.
-  - The display panel B7 covers B7–C8.
-  - The double bin D7 covers D7–D8, with 8 display wedges above it. The wedges are the "on deck" shelf.
+  - The display panel B7 covers B7–C8: a pin board of 8 pegs holding bottles **two deep**, so 16 bottles.
+  - D7 covers D7–D8: a shelf of 8 display wedges that holds magnums (8 magnums). The drawing shows a double bin here, but it was never built (confirmed by Eric, 1 Dec 2026).
+  - Below that, four corner bins in two rows: E7, E8, F7 and F8.
   - The corner bins are E7, E8, F7 and F8.
 - **Right wall** (about 1642 mm): a worktop at about 842 mm, with columns 9–12 in rows E–F underneath. Column 9 is at the far end and column 12 nearest the door.
 

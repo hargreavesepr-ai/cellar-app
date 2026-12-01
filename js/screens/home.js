@@ -59,7 +59,7 @@ export function homeScreen() {
   `);
 
   on('.js-refresh', () => refresh());
-  on('.js-map', () => { app.pick = null; go('#/map'); });
+  on('.js-map', () => { app.pick = null; go('#/room'); });
   on('[data-filter]', e => {
     app.homeFilter = e.currentTarget.dataset.filter;
     homeScreen();

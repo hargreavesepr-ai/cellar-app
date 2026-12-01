@@ -13,6 +13,8 @@ import { settingsScreen } from './screens/settings.js';
 import { setupScreen } from './screens/setup.js';
 import { mapScreen } from './screens/map.js';
 import { binScreen } from './screens/bin.js';
+import { roomScreen } from './screens/room.js';
+import { binsScreen } from './screens/bins.js';
 
 /** Shared by all screens. */
 export const app = {
@@ -25,6 +27,7 @@ export const app = {
   mapView: '',         // which wall the map shows
   mapBin: '',          // the bin last tapped on the map
   pick: null,          // set while choosing a bin on the map for "Moved to…"
+  roomFrom: '',        // the wall the 3D room should swing back out from
 };
 
 /** Use a new state from the server (after a refresh or a change). */
@@ -43,6 +46,8 @@ const routes = [
   [/^#\/settings$/,     () => settingsScreen()],
   [/^#\/setup$/,        () => setupScreen()],
   [/^#\/map$/,          () => mapScreen()],
+  [/^#\/room$/,         () => roomScreen()],
+  [/^#\/bins$/,         () => binsScreen()],
   [/^#\/bin\/(\w+)$/,   m => binScreen(m[1])],
 ];
 

@@ -62,7 +62,7 @@ export function mapScreen() {
        </header>
        <p class="pick-help"><strong>Where ${pick.qty === 1 ? 'is the bottle' : `are the ${pick.qty} bottles`} of
          ${esc(pick.title)} going?</strong> Tap a bin. Greyed-out bins look full.</p>`
-    : `<header class="top-bar"><a class="btn btn-back" href="#/">‹ Home</a><h1>Cellar map</h1></header>`;
+    : `<header class="top-bar"><button class="btn btn-back js-to-room">‹ Room</button><h1>${esc(view.label)}</h1></header>`;
 
   const tabs = `
     <div class="wall-tabs segmented" role="tablist">
@@ -109,6 +109,7 @@ export function mapScreen() {
   });
 
   on('.js-cancel-pick', () => history.back());
+  on('.js-to-room', () => { app.roomFrom = view.wall; go('#/room'); });
   bindWineLinks();
 }
 
