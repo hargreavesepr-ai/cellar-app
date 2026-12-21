@@ -13,6 +13,7 @@
  *   sent_to_storage {stock_id, qty}            En Barrique → Reserves
  *   undo            {log_id}                   reverse one of the recent changes
  *   rate            {log_id, rating, note}     the optional 1–5 rating on a "drunk" row
+ *   rated           {wine_id, rating}          rate a wine without taking a bottle out
  *   check_pin       {pin}                      is this the admin PIN?
  *   added           {pin, wine_id | wine, location, bin, qty, delivery_due}   admin only
  *   adjusted        {pin, stock_id, new_qty}   admin only: correct a count after a stocktake
@@ -71,6 +72,7 @@ function doPost(e) {
         case 'sent_to_storage': result = sentToStorage_(body); break;
         case 'undo':            result = undo_(body); break;
         case 'rate':            result = rate_(body); break;
+        case 'rated':           result = rated_(body); break;
         case 'check_pin':       checkPin_(body.pin); result = {}; break;
         case 'added':           checkPin_(body.pin); result = added_(body); break;
         case 'adjusted':        checkPin_(body.pin); result = adjusted_(body); break;
@@ -237,6 +239,8 @@ function undo_(body) {
     case 'added':
       takeBack_(target, qty, body.user);
       break;
+    case 'rated':
+      break;                     // no stock changed; marking it undone removes the rating
     case 'adjusted':
       if (qty > 0) takeBack_(target, qty, body.user);
       else addStock_(target.wine_id, target.to_location, target.to_bin, -qty, body.user, extra);
@@ -263,6 +267,15 @@ function takeBack_(target, qty, user) {
     throw new Error(where + ' no longer has those bottles, so this can\'t be undone here.');
   }
   changeStockQty_(there, -qty, user);
+}
+
+/** Rated: a 1–5 star rating for a wine, without taking a bottle out of stock. */
+function rated_(body) {
+  if (!table_('Wines').rows.some(r => r.wine_id === body.wine_id)) throw new Error('That wine is not in the Wines tab.');
+  const rating = Number(body.rating);
+  if (!(rating >= 1 && rating <= 5 && rating === Math.round(rating))) throw new Error('The rating must be 1 to 5 stars.');
+  const logId = appendLog_({ user: body.user, action: 'rated', wine_id: body.wine_id, rating: rating });
+  return { log_id: logId };
 }
 
 /** Rate: store the optional rating and note on a "drunk" log row. */
@@ -360,10 +373,10 @@ function readState_() {
   };
 }
 
-/** Every bottle drunk or given away that wasn't undone, oldest first, with ratings and notes. */
+/** Every bottle drunk or given away, and every rating on its own, not undone, oldest first. */
 function readDrinks_() {
   return table_('Log').rows
-    .filter(r => (r.action === 'drunk' || r.action === 'gave_away') && !isTrue_(r.undone))
+    .filter(r => ['drunk', 'gave_away', 'rated'].indexOf(r.action) !== -1 && !isTrue_(r.undone))
     .map(r => ({
       log_id: r.log_id, timestamp: r.timestamp, user: r.user, action: r.action, wine_id: r.wine_id,
       qty: r.qty, from_bin: r.from_bin, rating: r.rating, note: r.note,

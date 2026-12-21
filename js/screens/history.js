@@ -3,12 +3,12 @@
 
 import { app, setState } from '../app.js';
 import * as store from '../store.js';
-import { wineTitle } from '../rules.js';
+import { wineTitle, stars } from '../rules.js';
 import { esc, show, on, topBar, busyButton, messageBox } from '../ui.js';
 
 const UNDO_MAX_ACTIONS = 10;      // the same limits as the API
 const UNDO_MAX_HOURS = 24;
-const UNDOABLE = ['drunk', 'gave_away', 'moved', 'arrived', 'sent_to_storage', 'added', 'adjusted'];
+const UNDOABLE = ['drunk', 'gave_away', 'moved', 'arrived', 'sent_to_storage', 'added', 'adjusted', 'rated'];
 
 let message = { text: '', kind: 'ok' };
 
@@ -20,7 +20,7 @@ export function historyScreen() {
     <li class="log-row ${isTrue(r.undone) ? 'is-undone' : ''}">
       <p class="log-text">${esc(sentence(r))}</p>
       <p class="quiet log-when">${esc(when(r.timestamp))}${isTrue(r.undone) ? ' · undone' : ''}</p>
-      ${r.rating ? `<p class="quiet">Rated ${esc(r.rating)} out of 5${r.note ? ` – “${esc(r.note)}”` : ''}</p>` : ''}
+      ${r.rating && r.action !== 'rated' ? `<p class="quiet">Rated ${esc(r.rating)} out of 5${r.note ? ` – “${esc(r.note)}”` : ''}</p>` : ''}
       ${undoable.has(r.log_id) ? `<button class="btn btn-secondary btn-small" data-undo="${esc(r.log_id)}">Undo this</button>` : ''}
     </li>`).join('');
 
@@ -78,6 +78,7 @@ function sentence(r) {
 
   switch (r.action) {
     case 'drunk':           return `${who} drank ${n} ${title} from ${r.from_bin}`;
+    case 'rated':           return `${who} rated ${title} ${stars(r.rating)}`;
     case 'gave_away':       return `${who} gave away ${n} ${title} from ${r.from_bin}`;
     case 'moved':           return `${who} moved ${n} ${title} from ${r.from_bin} to ${r.to_bin}`;
     case 'arrived':         return `${n} ${title} arrived from ${place(r.from_location)} – ${who} put ${n === 1 ? 'it' : 'them'} in ${r.to_bin}`;

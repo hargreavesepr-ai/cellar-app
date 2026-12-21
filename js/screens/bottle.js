@@ -15,6 +15,7 @@ import {
 } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
 import { starsHtml, day } from './ratings.js';
+import { RATING_WORDS } from '../rules.js';
 
 const inCellar = s => s.location === 'Cellar';
 const inStorage = s => s.location === 'Reserves' || s.location === 'En Barrique';
@@ -113,6 +114,7 @@ function draw(wineId) {
     ${where}
     ${ratings}
     <div id="flow">${flowHtml(wine, rows)}</div>
+    ${flow ? '' : `<button class="btn btn-secondary js-rate-wine">★ Rate this wine</button>`}
   `);
   bindBack();
   bindFlow(wine, rows);
@@ -147,6 +149,23 @@ function startButtons(rows) {
 
 function flowHtml(wine, rows) {
   if (!flow) return startButtons(rows);
+
+  // Rating on its own: stars only, no bottles taken out.
+  if (flow.action === 'rated') {
+    return `
+      <section class="step">
+        <h2>How good is it? <span class="quiet">(no bottles are taken out)</span></h2>
+        <div class="ratings">
+          ${[5, 4, 3, 2, 1].map(n => `
+            <button class="btn btn-rating" data-rate-wine="${n}" aria-label="${n} stars, ${RATING_WORDS[n]}">
+              <span class="rating-stars" aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>
+              <span>${RATING_WORDS[n]}</span>
+            </button>`).join('')}
+        </div>
+        ${messageBox(flow.error)}
+        <button class="btn btn-secondary js-cancel">Cancel</button>
+      </section>`;
+  }
 
   const a = ACTIONS[flow.action];
   const cancel = `<button class="btn btn-secondary js-cancel">Cancel</button>`;
@@ -267,6 +286,27 @@ function bindFlow(wine, rows) {
     document.getElementById('flow').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   on('.js-cancel', () => { flow = null; redraw(); });
+  on('.js-rate-wine', () => {
+    flow = { action: 'rated', step: 'stars', error: '' };
+    redraw();
+    document.getElementById('flow').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  on('[data-rate-wine]', async e => {
+    const rating = Number(e.currentTarget.dataset.rateWine);
+    const restore = busyButton(e.currentTarget, 'Saving…');
+    try {
+      const reply = await store.send('rated', { wine_id: wine.wine_id, rating });
+      app.last = { action: 'rated', wine_id: wine.wine_id, rating, log_id: reply.log_id };
+      setState(reply.state);
+      store.fetchDrinks();          // so "Your ratings" and Ratings show it straight away
+      flow = null;
+      go('#/done');
+    } catch (err) {
+      restore();
+      flow.error = err.message;
+      redraw();
+    }
+  });
   on('[data-bin-row]', e => {
     flow.row = rows.find(s => s.stock_id === e.currentTarget.dataset.binRow);
     flow.step = 'qty';

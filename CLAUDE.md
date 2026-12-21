@@ -105,7 +105,7 @@ The workbook already has these tabs and columns. Treat the column names as fixed
 **Log**: append-only.
 
 - `log_id`, `timestamp`, `user` (Dad or Eric).
-- `action`: drunk, gave_away, moved, arrived, sent_to_storage, added, adjusted, undo or sheet_edit.
+- `action`: drunk, gave_away, moved, arrived, sent_to_storage, added, adjusted, rated, undo or sheet_edit.
 - `wine_id`, `qty`, `from_location`, `from_bin`, `to_location`, `to_bin`.
 - `rating`: 1–5, optional. `note`: optional.
 - `undone`: TRUE if this row was later undone.
@@ -180,6 +180,7 @@ Use: `"<bin> – <height word>, <wall words>"`.
 | --- | --- |
 | **Drunk** | Stock qty − n. Optional 1–5 star rating, asked *after* the confirmation and skippable. No written notes (Eric decided, 1 Dec 2026). |
 | **Gave away** | As drunk, but logged as `gave_away`. |
+| **Rated** | "Rate this wine" on any wine: a 1–5 star rating with no change to Stock (Eric's request, 21 Dec 2026). Undo removes it. |
 | **Moved to bin…** | Take n from the old row; add to the wine's row in the new bin, or create one. |
 | **Arrived in cellar** | From a Reserves or En Barrique row into a bin, using the bin suggestion. |
 | **Sent to storage** | En Barrique → Reserves. |

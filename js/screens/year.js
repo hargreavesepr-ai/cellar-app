@@ -51,7 +51,7 @@ function draw() {
   const top = Object.entries(perWine).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   // best rated
-  const rated = drunk.filter(d => Number(d.rating) >= 4)
+  const rated = inYear.filter(d => (d.action === 'drunk' || d.action === 'rated') && Number(d.rating) >= 4)
     .sort((a, b) => Number(b.rating) - Number(a.rating) || new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 5);
 
   // roughly what they cost (only wines with a price in the Sheet)

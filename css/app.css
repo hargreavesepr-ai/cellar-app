@@ -339,7 +339,8 @@ p  { margin: 10px 0; }
 
 .ratings { display: grid; gap: 10px; }
 .btn-rating { justify-content: flex-start; gap: 14px; color: var(--text); }
-.rating-stars { color: var(--gold); font-size: 1.3rem; letter-spacing: 2px; min-width: 6.2em; }
+.rating-stars { color: var(--gold); font-size: 1.3rem; letter-spacing: 2px; min-width: 6.2em; flex: none; }
+.btn-rating > span:last-child { white-space: nowrap; }
 .rated { font-size: 1.09rem; font-weight: 600; }
 .stars-line { color: var(--text); font-weight: 600; }
 .stars-line .s { color: var(--gold); letter-spacing: 1px; }

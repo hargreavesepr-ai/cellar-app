@@ -1,4 +1,4 @@
-// Ratings: every bottle given stars after it was drunk, newest first,
+// Ratings: every bottle given stars after it was drunk, and every wine rated on its own, newest first,
 // with "Best only" (4 and 5 stars) as a quick filter. Tap one to open the wine.
 
 import { app } from '../app.js';
@@ -20,7 +20,7 @@ export async function ratingsScreen() {
 
 function draw() {
   const list = (drinks || store.cachedDrinks())
-    .filter(d => d.action === 'drunk' && Number(d.rating) >= 1)
+    .filter(d => (d.action === 'drunk' || d.action === 'rated') && Number(d.rating) >= 1)
     .filter(d => !bestOnly || Number(d.rating) >= 4)
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
@@ -45,7 +45,7 @@ function draw() {
     </div>
     <div class="cards">
       ${drinks === null && !cards ? '<p class="quiet">Loading…</p>'
-        : cards || '<p class="quiet">No ratings yet. After marking a bottle as drunk, tap the stars.</p>'}
+        : cards || '<p class="quiet">No ratings yet. Tap the stars after marking a bottle as drunk, or use “Rate this wine” on any wine.</p>'}
     </div>
   `);
   on('[data-best]', e => { bestOnly = e.currentTarget.dataset.best === '1'; draw(); });

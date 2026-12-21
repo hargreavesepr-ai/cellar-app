@@ -102,6 +102,8 @@ function sentence(last, title) {
         return `Undone – ${n} of ${title} back to en barrique.`;
       case 'added':
         return `Undone – the ${n} of ${title} just added have been taken off again.`;
+      case 'rated':
+        return `Undone – the rating for ${title} has been removed.`;
       case 'adjusted':
         return `Undone – the count of ${title} ${placeName(last.fromLocation, last.fromBin)} is back to ${last.fromQty}.`;
       default:
@@ -123,6 +125,8 @@ function sentence(last, title) {
         `${countAt(last.wine_id, 'Reserves')} in reserves now.`;
     case 'added':
       return `Done – ${n} of ${title} added ${placeName(last.toLocation, last.toBin)}.`;
+    case 'rated':
+      return `Done – ${title} rated ${stars(last.rating)}. No bottles were taken out.`;
     case 'adjusted':
       return `Done – the count of ${title} ${placeName(last.fromLocation, last.fromBin)} is now ${last.qty} (it was ${last.fromQty}).`;
     default: {
