@@ -362,9 +362,9 @@ export function elsewhereLine(wineId, data) {
 
 /**
  * Which colour a wine counts as on the map:
- *   'soon'     green – at its best, or its window ends by next year
- *   'well'     amber – drinking well
- *   'notready' blue  – not ready yet
+ *   'soon'     black  – at its best, or its window ends by next year
+ *   'well'     yellow – drinking well
+ *   'notready' blue   – not ready yet
  *   ''         no dates, so no colour
  */
 export function drinkCategory(wine, settings) {

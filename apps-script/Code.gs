@@ -732,35 +732,44 @@ const STOCKTAKE_CHANGES = [
 const STOCKTAKE_G4 = [1, 2, 3, 12, 14, 15];
 
 /** Lists what applyStocktake26Dec() would do, without changing anything. */
-function previewStocktake26Dec() { stocktake_(true, false); }
+function previewStocktake26Dec() { stocktake_(true, null); }
 
 /** Lists the G-4 moves that were held back, without changing anything. */
-function previewStocktakeG4() { stocktake_(true, true); }
+function previewStocktakeG4() { stocktake_(true, STOCKTAKE_G4); }
 
 /** The G-4 moves. Only run this once Eric has checked that G-4 matches the handover. */
-function applyStocktakeG4() { runStocktake_(true); }
+function applyStocktakeG4() { runStocktake_(STOCKTAKE_G4); }
+
+/**
+ * Just two of those moves: 2 Lanessan and 3 Montaiguillon magnums, G-4 → Trays. Dad says (26 Dec 2026)
+ * the trays hold 3 of each. The other magnums, 3 Courlat, stay in G-4 in the Sheet until someone finds them.
+ */
+const STOCKTAKE_TRAYS = [12, 15];
+function previewTrayMagnums() { stocktake_(true, STOCKTAKE_TRAYS); }
+function applyTrayMagnums() { runStocktake_(STOCKTAKE_TRAYS); }
 
 /**
  * Run from the editor (choose applyStocktake26Dec, press Run). It backs up first, then makes each
  * change with the same functions the app uses, one Log row each. A change whose bottles aren't where
  * the handover says is skipped and listed. The G-4 moves are left out (see applyStocktakeG4). Safe to run again: anything already logged is left alone.
  */
-function applyStocktake26Dec() { runStocktake_(false); }
+function applyStocktake26Dec() { runStocktake_(null); }
 
-function runStocktake_(g4) {
+function runStocktake_(only) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     try { nightlyBackup(); Logger.log('Backup saved in Drive first.'); }
     catch (err) { throw new Error('Could not make a backup first, so nothing was changed: ' + err.message); }
-    stocktake_(false, g4);
+    stocktake_(false, only);
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
 }
 
-function stocktake_(preview, g4) {
+/** only = the numbers of the changes to make, or null for the main stocktake (everything but the G-4 moves). */
+function stocktake_(preview, only) {
   const user = 'Eric';
   const logged = table_('Log').rows.map(r => String(r.note || ''));
   const done = [], skipped = [], already = [];
@@ -786,11 +795,11 @@ function stocktake_(preview, g4) {
     done.push(tag + ' ' + what);
   };
 
-  if (!g4) STOCKTAKE_BINS.forEach(b => step('A ' + b.bin, 'add bin ' + b.bin,
+  if (!only) STOCKTAKE_BINS.forEach(b => step('A ' + b.bin, 'add bin ' + b.bin,
     () => table_('Bins').rows.some(r => String(r.bin).toUpperCase() === b.bin.toUpperCase()) ? 'the bin is already there' : '',
     note => { appendRow_(table_('Bins'), b); appendLog_({ user: user, action: 'sheet_edit', note: note + 'added bin ' + b.bin }); }));
 
-  STOCKTAKE_CHANGES.filter(c => (STOCKTAKE_G4.indexOf(c[0]) !== -1) === g4).forEach(([n, id, qty, from, to]) => {
+  STOCKTAKE_CHANGES.filter(c => only ? only.indexOf(c[0]) !== -1 : STOCKTAKE_G4.indexOf(c[0]) === -1).forEach(([n, id, qty, from, to]) => {
     const row = () => findStock_(id, 'Cellar', from);
     step('#' + n, (wines[id] || id) + ' ×' + qty + ', ' + from + ' → ' + (to || 'removed'),
       () => {
@@ -805,7 +814,7 @@ function stocktake_(preview, g4) {
       });
   });
 
-  if (!g4) step('D', 'new wine: Quinta do Vesuvio Vintage Port 1990 ×3 in J-5',
+  if (!only) step('D', 'new wine: Quinta do Vesuvio Vintage Port 1990 ×3 in J-5',
     () => table_('Wines').rows.some(w => /vesuvio/i.test(w.name) && Number(w.vintage) === 1990 && Number(w.size_cl) === 75) ? 'it is already in the Wines tab' : '',
     note => added_({ user: user, qty: 3, location: 'Cellar', bin: 'J-5', wine: {
       name: 'Quinta do Vesuvio Vintage Port', producer: 'Quinta do Vesuvio (Symington)', vintage: 1990,
@@ -814,7 +823,7 @@ function stocktake_(preview, g4) {
       notes: 'Found during stocktake 26 Dec 2026; not on any previous list. Drinking window is an estimate from old tasting notes',
     } }, note + 'New wine'));
 
-  if (!g4) step('#21', "Churchill's Vintage Port (half): vintage 2018 → 2016",
+  if (!only) step('#21', "Churchill's Vintage Port (half): vintage 2018 → 2016",
     () => {
       const w = table_('Wines').rows.find(x => x.wine_id === 'W276');
       return !w ? 'W276 is missing' : Number(w.vintage) !== 2018 ? 'its vintage is ' + w.vintage : '';
@@ -825,7 +834,7 @@ function stocktake_(preview, g4) {
       appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 vintage "2018" → "2016"' });
     });
 
-  if (!g4) step('#22', "Churchill's Vintage Port 2016 (half): drink by 2041 → 2046",
+  if (!only) step('#22', "Churchill's Vintage Port 2016 (half): drink by 2041 → 2046",
     () => {
       const w = table_('Wines').rows.find(x => x.wine_id === 'W276');
       return !w ? 'W276 is missing' : Number(w.drink_to) !== 2041 ? 'its drink_to is ' + w.drink_to : '';
@@ -837,7 +846,7 @@ function stocktake_(preview, g4) {
       appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 drink_to "2041" → "2046"' });
     });
 
-  if (!g4) Logger.log('HELD BACK until Eric has looked at G-4 (run applyStocktakeG4 afterwards): changes #' + STOCKTAKE_G4.join(', #'));
+  if (!only) Logger.log('HELD BACK until Eric has looked at G-4 (run applyStocktakeG4 afterwards): changes #' + STOCKTAKE_G4.join(', #'));
   Logger.log((preview ? 'PREVIEW – nothing has been changed. Would do ' : 'DONE ') + done.length + ':\n' + done.join('\n'));
   if (already.length) Logger.log('Already done earlier, left alone: ' + already.length + '\n' + already.join('\n'));
   Logger.log(skipped.length ? 'SKIPPED – for Eric to look at:\n' + skipped.join('\n') : 'Nothing was skipped.');
@@ -847,6 +856,46 @@ function stocktake_(preview, g4) {
   const bins = Object.keys(Object.assign({}, before, after)).filter(b => (before[b] || []).join() !== (after[b] || []).join()).sort();
   Logger.log('BEFORE AND AFTER\n' + bins.map(b => b + '\n   before: ' + ((before[b] || []).join(', ') || 'empty') + '\n   after:  ' + ((after[b] || []).join(', ') || 'empty')).join('\n'));
   Logger.log('Cellar total: ' + totalBefore + ' → ' + total());
+}
+
+// ---------- One-off: Dad's corrections to the bins, 26 Dec 2026 ----------
+
+const DAD_BINS = [
+  { bin: 'G-2', capacity_75cl: 16, note: 'Peg board: 8 pegs, 2 bottles deep' },
+  { bin: 'G-4', capacity_75cl: 30, note: 'One double bin, the largest in the room' },
+  { bin: 'Trays', capacity_75cl: 16, note: '2 trays, 4 magnums each, Velcro bottoms' },
+];
+
+/** Lists what applyDadsBins() would change, without changing anything. */
+function previewDadsBins() { dadsBins_(true); }
+
+/** Run from the editor: corrects how much G-2, G-4 and Trays hold. No bottles move. Safe to run again. */
+function applyDadsBins() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    dadsBins_(false);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function dadsBins_(preview) {
+  const t = table_('Bins'), done = [];
+  DAD_BINS.forEach(d => {
+    const b = t.rows.find(r => String(r.bin).toUpperCase() === d.bin.toUpperCase());
+    if (!b) { Logger.log('SKIPPED: there is no bin ' + d.bin); return; }
+    if (Number(b.capacity_75cl) === d.capacity_75cl && b.note === d.note) return;
+    const what = d.bin + ' holds ' + b.capacity_75cl + ' → ' + d.capacity_75cl;
+    if (!preview) {
+      setCell_(t, b, 'capacity_75cl', d.capacity_75cl);
+      setCell_(t, b, 'note', d.note);
+      appendLog_({ user: 'Eric', action: 'sheet_edit', note: "Dad's corrections 26 Dec 2026: " + what });
+    }
+    done.push(what);
+  });
+  Logger.log((preview ? 'PREVIEW – nothing has been changed. Would do:\n' : 'DONE:\n') + (done.join('\n') || 'nothing, it is already right'));
 }
 
 // ---------- For Eric: run these from the editor ----------

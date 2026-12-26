@@ -25,7 +25,7 @@ export function roomScreen() {
     <div class="room-stage" id="room-stage">
       <p class="room-message" id="room-message">Setting up the room…</p>
     </div>
-    <p class="room-help">The coloured strip under each bin shows what's ready. Tap a wall to look closely, or choose one:</p>
+    <p class="room-help">The strip under each bin shows what's ready: black, yellow or blue. Tap a wall to look closely, or choose one:</p>
     <div class="segmented room-walls" role="group" aria-label="Walls">
       <button class="btn" data-wall="Left">Left wall</button>
       <button class="btn" data-wall="End">End wall</button>

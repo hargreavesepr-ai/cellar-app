@@ -217,7 +217,7 @@ function tileHtml(bin, pick) {
   }
   if (!pick && code === app.mapBin && layout().wide) classes += ' is-selected';
 
-  const label = `${code}, ${count ? bottles(count) : 'empty'}, ${free > 0 ? `${free} free` : 'full'}`;
+  const label = `${code}, ${count ? bottles(count) : 'empty'}, ${free > 0 ? `${free} free` : 'full'}${count && CATEGORY_WORDS[cat] ? `, ${CATEGORY_WORDS[cat].toLowerCase()}` : ''}`;
   return `
     <button class="${classes}" data-bin="${esc(code)}" aria-label="${esc(label)}">
       <span class="tile-code">${specialKind(bin) === 'pegs' ? esc(code).replace('-', '-<br>') : esc(code)}</span>

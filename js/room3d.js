@@ -132,7 +132,7 @@ export async function createRoom(container, { bins, binCategory, binBottles, onW
 
   /** (Re)builds the bins, e.g. after the cellar list has changed. */
   function setData(newBins, categoryOf, bottlesOf) {
-    binGroup.traverse(o => { if (o.geometry && !o.isInstancedMesh && o.geometry !== kit.labelGeo && o.geometry !== kit.pegGeo && o.geometry !== kit.longPegGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    binGroup.traverse(o => { if (o.geometry && !o.isInstancedMesh && o.geometry !== kit.labelGeo && o.geometry !== kit.longPegGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     binGroup.clear();
     hasPegs = newBins.some(b => specialKind(b) === 'pegs');
     buildBins(T, binGroup, newBins, categoryOf, bottlesOf, kit);
@@ -452,8 +452,8 @@ function buildBins(T, group, bins, categoryOf, bottlesOf, kit) {
     holes[bin.wall].push({ x: b.centre[0], y: b.centre[1], z: b.centre[2], w, h });
     const kind = String(bin.kind || '');
     const list = bottlesOf(bin.bin);
-    const display = /display panel/i.test(kind), wedges = /wedge|double/i.test(kind);
-    const lit = display || wedges || b.row % 2 === 0;   // rows 2, 4 and 6 have lights in them
+    const display = /display panel/i.test(kind), double = /double/i.test(kind);
+    const lit = display || double || b.row % 2 === 0;   // rows 2, 4 and 6 have lights in them
     const depth = display ? 0.15 : ROOM.binDepth - 0.012;
     const mats = lit ? kit.lit : kit.unlit;
     const cubby = new T.Mesh(new T.BoxGeometry(w + 0.004, h + 0.004, depth), [mats.side, mats.side, mats.top, mats.floor, kit.none, mats.back]);
@@ -461,13 +461,14 @@ function buildBins(T, group, bins, categoryOf, bottlesOf, kit) {
     cubby.receiveShadow = true;
     holder.add(cubby);
     if (display) pinBoard(T, holder, b, list, kit, placed);
-    else if (wedges) magnumShelf(T, holder, b, list, kit, placed);
     else stackBottles(T, holder, w, h, list, placed, bin.bin);
     const cat = categoryOf(bin.bin);
     if (kit.strip[cat]) {                            // the readiness light along the bin's front edge
-      const s = new T.Mesh(new T.BoxGeometry(w - 0.05, 0.008, 0.005), kit.strip[cat]);
-      s.position.set(0, -b.height / 2 + 0.002, ROOM.binDepth / 2 + 0.003);
-      holder.add(s);
+      const edge = new T.Mesh(new T.BoxGeometry(w - 0.04, 0.022, 0.004), kit.strip.soon);   // black edge, so yellow and white show on the white frame
+      edge.position.set(0, -b.height / 2 + 0.002, ROOM.binDepth / 2 + 0.003);
+      const s = new T.Mesh(new T.BoxGeometry(w - 0.048, 0.014, 0.005), kit.strip[cat]);
+      s.position.set(0, -b.height / 2 + 0.002, ROOM.binDepth / 2 + 0.005);
+      holder.add(edge, s);
     }
   }
   addFronts(T, group, holes, kit);
@@ -546,43 +547,25 @@ function stackBottles(T, holder, w, h, list, placed, seedText) {
   });
 }
 
-/** G-2, the pin board: 8 pairs of steel pegs, bottles on their sides with labels out. */
+/** G-2, the pin board: 8 pairs of steel pegs, each holding one bottle behind another (16 in all), labels out. */
 function pinBoard(T, holder, box, bottles, kit, placed) {
   const z = ROOM.binDepth / 2 - 0.16;
   for (let i = 0; i < 8; i++) {
     const c = i % 2, x = (c ? 1 : -1) * box.width * 0.235, y = box.height / 2 - (Math.floor(i / 2) + 0.55) * (box.height / 4.15);
     for (const dx of [-0.075, 0.075]) {
-      const peg = new T.Mesh(kit.pegGeo, kit.steel);
-      peg.rotation.x = Math.PI / 2; peg.position.set(x + dx, y - (dx * (c ? 1 : -1) > 0 ? 0.024 : 0.044), z + 0.05); peg.castShadow = true;
+      const peg = new T.Mesh(kit.longPegGeo, kit.steel);
+      peg.rotation.x = Math.PI / 2; peg.position.set(x + dx, y - (dx * (c ? 1 : -1) > 0 ? 0.024 : 0.044), z + 0.082); peg.castShadow = true;
       holder.add(peg);
     }
-    if (!bottles[i]) continue;
-    const m = new T.Matrix4().makeRotationZ(c ? -Math.PI / 2 : Math.PI / 2);
-    m.setPosition(x + (c ? -1 : 1) * LEN / 2, y, z + 0.062);
-    m.premultiply(holder.matrixWorld);
-    placed.push({ m, wine: bottles[i].wine });
-    addLabel(T, holder.parent, m, bottles[i].wine, kit);
-  }
-}
-
-/** G-4, the magnum shelf: 8 magnums leaning back in two white trays, labels up. */
-function magnumShelf(T, holder, box, bottles, kit, placed) {
-  const floor = -box.height / 2 + EDGE / 2, step = (box.width - 0.05) / 8;
-  for (const s of [-1, 1]) {
-    const tray = new T.Mesh(new T.BoxGeometry(box.width / 2 - 0.035, 0.04, 0.03), kit.frame);
-    tray.position.set(s * box.width / 4, floor + 0.02, ROOM.binDepth / 2 - 0.02); tray.castShadow = tray.receiveShadow = true;
-    holder.add(tray);
-  }
-  // Up to 8 bottles lean in one row; more than that stand steeper, in a second row behind.
-  const deep = bottles.length > 8;
-  for (let i = 0; i < 16 && i < bottles.length; i++) {
-    const [w, l] = SIZES[bottles[i].wine.shape] || SIZES.Bordeaux;
-    const behind = i >= 8;
-    const m = new T.Matrix4().makeRotationX(deep ? -0.55 : -0.82).scale(new T.Vector3(Math.min(w, 1.25), Math.min(l, 1.12), Math.min(w, 1.25)));
-    m.setPosition(-box.width / 2 + 0.025 + step * (i % 8 + 0.5), floor + 0.045, ROOM.binDepth / 2 - (deep ? 0.05 : 0.075) - (behind ? 0.095 : 0));
-    m.premultiply(holder.matrixWorld);
-    placed.push({ m, wine: bottles[i].wine });
-    addLabel(T, holder.parent, m, bottles[i].wine, kit);
+    for (const k of [0, 1]) {                        // the front of every peg first, then behind
+      const b = bottles[i + k * 8];
+      if (!b) continue;
+      const m = new T.Matrix4().makeRotationZ(c ? -Math.PI / 2 : Math.PI / 2);
+      m.setPosition(x + (c ? -1 : 1) * LEN / 2, y, z + (k ? 0.043 : 0.125));
+      m.premultiply(holder.matrixWorld);
+      placed.push({ m, wine: b.wine });
+      if (k === 0) addLabel(T, holder.parent, m, b.wine, kit);
+    }
   }
 }
 
@@ -613,12 +596,12 @@ function pegColumn(T, group, bin, bottles, kit, placed) {
   }
 }
 
-/** The movable magnum trays on the worktop: 3 magnums each, leaning back. Any more stand beside them. */
+/** The movable magnum trays on the worktop: 4 magnums each, leaning back. Any more stand beside them. */
 function magnumTrays(T, group, bin, bottles, kit, placed) {
-  const r = ROOM.right, trays = Math.max(1, Math.round(Number(bin.capacity_75cl) / 6)), w = 0.36;
+  const r = ROOM.right, trays = Math.max(1, Math.round(Number(bin.capacity_75cl) / 8)), w = 0.47;
   for (let t = 0; t < trays; t++) {
     const holder = new T.Group();
-    holder.position.set(X(ROOM.width - 0.13), r.worktop + 0.036, r.farZ - 0.26 - t * (w + 0.04)); holder.rotation.y = Math.PI / 2;
+    holder.position.set(X(ROOM.width - 0.13), r.worktop + 0.036, r.farZ - 0.315 - t * (w + 0.04)); holder.rotation.y = Math.PI / 2;
     holder.updateMatrixWorld(true);
     group.add(holder);
     const base = new T.Mesh(new T.BoxGeometry(w, 0.02, 0.24), kit.frame);
@@ -626,17 +609,17 @@ function magnumTrays(T, group, bin, bottles, kit, placed) {
     const lip = new T.Mesh(new T.BoxGeometry(w, 0.045, 0.02), kit.frame);
     lip.position.set(0, 0.022, 0.12);
     for (const m of [base, lip]) { m.castShadow = m.receiveShadow = true; holder.add(m); }
-    for (let i = 0; i < 3; i++) {
-      const b = bottles[t * 3 + i];
+    for (let i = 0; i < 4; i++) {
+      const b = bottles[t * 4 + i];
       if (!b) continue;
       const m = new T.Matrix4().makeRotationX(-0.6).scale(new T.Vector3(1.25, 1.12, 1.25));
-      m.setPosition((i - 1) * 0.112, 0.05, 0.055);
+      m.setPosition((i - 1.5) * 0.112, 0.05, 0.055);
       m.premultiply(holder.matrixWorld);
       placed.push({ m, wine: b.wine });
       addLabel(T, group, m, b.wine, kit);
     }
   }
-  standingMagnums(T, group, bottles.slice(trays * 3), r.farZ - 0.26 - trays * (w + 0.04) + w / 2 - 0.05, kit, placed);
+  standingMagnums(T, group, bottles.slice(trays * 4), r.farZ - 0.315 - trays * (w + 0.04) + w / 2 - 0.05, kit, placed);
 }
 
 /** Magnums that don't fit in the trays, standing on the worktop next to the last one. */
@@ -715,10 +698,9 @@ function makeKit(T) {
     foil: std({ color: 0xffffff, roughness: 0.42, metalness: 0.25, envMapIntensity: 0.8 }),
     foilEnd: std({ color: 0xffffff, map: capTexture(T), roughness: 0.45, metalness: 0.2, envMapIntensity: 0.7 }),
     steel: std({ color: 0xcfcac2, metalness: 0.9, roughness: 0.25 }),
-    pegGeo: new T.CylinderGeometry(0.007, 0.007, 0.1, 12),
     longPegGeo: new T.CylinderGeometry(0.006, 0.006, 0.165, 12),
     labelGeo,
-    strip: { soon: strip('#35b24a'), well: strip('#f2a516'), notready: strip('#3d86ea') },
+    strip: { soon: strip('#0c0a09'), well: strip('#ffd21f'), notready: strip('#2277dd'), empty: strip('#ffffff') },   // the same colours as css/app.css
     bottle: {
       Bordeaux: lathe([[0, 0.006], [0.03, 0], [R0, 0.006], [R0, 0.178], [0.034, 0.192], [0.022, 0.207], [0.0145, 0.217], [0.0135, 0.235], [0.013, 0.262]]),
       Burgundy: lathe([[0, 0.006], [0.03, 0], [R0, 0.006], [R0, 0.135], [0.0345, 0.155], [0.027, 0.18], [0.019, 0.205], [0.0145, 0.225], [0.013, 0.262]]),

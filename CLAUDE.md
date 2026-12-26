@@ -94,7 +94,7 @@ The workbook already has these tabs and columns. Treat the column names as fixed
 
 - `bin`, `wall` (Left, End or Right), `row` (1–6, top to floor), `col` (A–L, in walking order from the door).
 - **Bin codes** are column letter, dash, row number: `D-3` is column D, row 3. See **Bin codes** below.
-- `kind`: Half bin, Standard bin, Corner bin, Display panel, Display wedges, Peg column or Magnum trays (movable). (The drawing's "Double bin" at G-4 was never built; see **The room**.)
+- `kind`: Half bin, Standard bin, Corner bin, Display panel, Display wedges, Peg column or Magnum trays (movable). (Only G-4 is a Double bin.)
 - `I-Pegs` to `L-Pegs` and `Trays` have no row number. The app recognises them by `kind`, so keep that wording.
 - `capacity_75cl`: how many standard Bordeaux bottles the bin holds.
 - `height`: wording such as "Chest (≈1.35 m)".
@@ -238,11 +238,11 @@ The walls in walking order from the door:
 - **End wall** (facing you as you walk in): columns G–H.
   - G-1 and H-1 are standard bins.
   - The display panel G-2 covers G-2–H-3: a pin board of 8 pegs holding bottles **two deep**, so 16 bottles.
-  - G-4 covers G-4–H-4: a shelf of 8 display wedges. In the Sheet it holds 8 magnums. The 26 Dec 2026 handover swaps them for 16 ready-to-drink ports, but those moves are on hold until Eric has looked (`applyStocktakeG4()` makes them). The drawing shows a double bin here, but it was never built (confirmed by Eric, 1 Dec 2026).
+  - G-4 covers G-4–H-4: one open double bin, the largest in the room, about 30 bottles (Dad, 26 Dec 2026). In early December two loose trays of 4 magnums stood in it, which is why it was once described as a shelf of display wedges; they're now on the worktop. The Sheet still has 8 magnums here. The 26 Dec 2026 handover swaps them for 16 ready-to-drink ports, but those moves are on hold until Eric has looked (`applyStocktakeG4()` makes them all; `applyTrayMagnums()` makes only the two Dad has confirmed).
   - Below that, four corner bins in two rows: G-5, H-5, G-6 and H-6.
 - **Right wall** (about 1642 mm): a worktop at about 842 mm, with columns I–L in rows 5–6 underneath. Column I is at the far end and column L nearest the door.
   - Above the worktop (added by Dad, Dec 2026): four peg columns, `I-Pegs` to `L-Pegs`, each 6 sets of pegs × 2 bottles, 75cl only.
-  - On the worktop: `Trays`, two movable magnum trays holding 3 magnums each (Eric, 26 Dec 2026).
+  - On the worktop: `Trays`, two movable magnum trays holding 4 magnums each (Dad, 26 Dec 2026).
 
 Rows run 1 (top, about 2.1 m) down to 6 (floor), each about 360 mm tall, with an overall height of about 2262 mm. Read any dimensions not given here from the drawing.
 
@@ -250,13 +250,13 @@ Rows run 1 (top, about 2.1 m) down to 6 (floor), each about 360 mm tall, with an
 
 - Three wall views (Left, End, Right) laid out like the drawing's elevations, with a tab or button to switch walls.
 - Each bin is a large tappable tile showing its code, a short list of what's in it and the free space.
-- The tile colour shows the readiness that covers most of its bottles: green = drink soon, amber = drinking well, blue = not ready, grey = empty.
+- The tile colour shows the readiness that covers most of its bottles: black = drink soon, yellow = drinking well, blue = not ready, white = empty. Dad is very colour blind and chose these (26 Dec 2026): never go back to green and amber, and always give the words too.
 - In "Moved to…" mode the same map opens, with full bins dimmed.
 
 ### Phase 3: the 3D room
 
 - three.js, with the camera starting at the doorway and looking in.
-- The room is drawn realistically from the photo in `private/reference/` (Eric approved the mockup, 26 Dec 2026): one bottle drawn per bottle in stock, with a green, amber or blue strip under each bin for readiness. Foil colours are made up, because the Sheet doesn't record them.
+- The room is drawn realistically from the photo in `private/reference/` (Eric approved the mockup, 26 Dec 2026): one bottle drawn per bottle in stock, with a black, yellow, blue or white strip under each bin for readiness. Foil colours are made up, because the Sheet doesn't record them.
 - Tapping a wall (raycast) animates the camera over about 0.6 s to face that wall square-on. Then the Phase 2 flat wall view takes over for tapping bins, because picking small 3D targets is hard on a phone.
 - **Back** swings out to the room view.
 - Respect `prefers-reduced-motion` by cutting instead of animating.
