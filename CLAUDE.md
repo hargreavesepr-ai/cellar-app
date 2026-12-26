@@ -238,7 +238,7 @@ The walls in walking order from the door:
 - **End wall** (facing you as you walk in): columns G–H.
   - G-1 and H-1 are standard bins.
   - The display panel G-2 covers G-2–H-3: a pin board of 8 pegs holding bottles **two deep**, so 16 bottles.
-  - G-4 covers G-4–H-4: a shelf of 8 display wedges. It held magnums until 26 Dec 2026; now it's the "port ready to drink" bin (16 bottles). The drawing shows a double bin here, but it was never built (confirmed by Eric, 1 Dec 2026).
+  - G-4 covers G-4–H-4: a shelf of 8 display wedges. In the Sheet it holds 8 magnums. The 26 Dec 2026 handover swaps them for 16 ready-to-drink ports, but those moves are on hold until Eric has looked (`applyStocktakeG4()` makes them). The drawing shows a double bin here, but it was never built (confirmed by Eric, 1 Dec 2026).
   - Below that, four corner bins in two rows: G-5, H-5, G-6 and H-6.
 - **Right wall** (about 1642 mm): a worktop at about 842 mm, with columns I–L in rows 5–6 underneath. Column I is at the far end and column L nearest the door.
   - Above the worktop (added by Dad, Dec 2026): four peg columns, `I-Pegs` to `L-Pegs`, each 6 sets of pegs × 2 bottles, 75cl only.

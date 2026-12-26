@@ -728,28 +728,39 @@ const STOCKTAKE_CHANGES = [
   [19, 'W068', 8, 'E-5', ''], [20, 'W122', 8, 'E-5', ''],
 ];
 
+/** Every move into or out of G-4, held back until Eric has looked at what's really in it. */
+const STOCKTAKE_G4 = [1, 2, 3, 12, 14, 15];
+
 /** Lists what applyStocktake26Dec() would do, without changing anything. */
-function previewStocktake26Dec() { stocktake_(true); }
+function previewStocktake26Dec() { stocktake_(true, false); }
+
+/** Lists the G-4 moves that were held back, without changing anything. */
+function previewStocktakeG4() { stocktake_(true, true); }
+
+/** The G-4 moves. Only run this once Eric has checked that G-4 matches the handover. */
+function applyStocktakeG4() { runStocktake_(true); }
 
 /**
  * Run from the editor (choose applyStocktake26Dec, press Run). It backs up first, then makes each
  * change with the same functions the app uses, one Log row each. A change whose bottles aren't where
- * the handover says is skipped and listed. Safe to run again: anything already logged is left alone.
+ * the handover says is skipped and listed. The G-4 moves are left out (see applyStocktakeG4). Safe to run again: anything already logged is left alone.
  */
-function applyStocktake26Dec() {
+function applyStocktake26Dec() { runStocktake_(false); }
+
+function runStocktake_(g4) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     try { nightlyBackup(); Logger.log('Backup saved in Drive first.'); }
     catch (err) { throw new Error('Could not make a backup first, so nothing was changed: ' + err.message); }
-    stocktake_(false);
+    stocktake_(false, g4);
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
 }
 
-function stocktake_(preview) {
+function stocktake_(preview, g4) {
   const user = 'Eric';
   const logged = table_('Log').rows.map(r => String(r.note || ''));
   const done = [], skipped = [], already = [];
@@ -775,11 +786,11 @@ function stocktake_(preview) {
     done.push(tag + ' ' + what);
   };
 
-  STOCKTAKE_BINS.forEach(b => step('A ' + b.bin, 'add bin ' + b.bin,
+  if (!g4) STOCKTAKE_BINS.forEach(b => step('A ' + b.bin, 'add bin ' + b.bin,
     () => table_('Bins').rows.some(r => String(r.bin).toUpperCase() === b.bin.toUpperCase()) ? 'the bin is already there' : '',
     note => { appendRow_(table_('Bins'), b); appendLog_({ user: user, action: 'sheet_edit', note: note + 'added bin ' + b.bin }); }));
 
-  STOCKTAKE_CHANGES.forEach(([n, id, qty, from, to]) => {
+  STOCKTAKE_CHANGES.filter(c => (STOCKTAKE_G4.indexOf(c[0]) !== -1) === g4).forEach(([n, id, qty, from, to]) => {
     const row = () => findStock_(id, 'Cellar', from);
     step('#' + n, (wines[id] || id) + ' ×' + qty + ', ' + from + ' → ' + (to || 'removed'),
       () => {
@@ -794,7 +805,7 @@ function stocktake_(preview) {
       });
   });
 
-  step('D', 'new wine: Quinta do Vesuvio Vintage Port 1990 ×3 in J-5',
+  if (!g4) step('D', 'new wine: Quinta do Vesuvio Vintage Port 1990 ×3 in J-5',
     () => table_('Wines').rows.some(w => /vesuvio/i.test(w.name) && Number(w.vintage) === 1990 && Number(w.size_cl) === 75) ? 'it is already in the Wines tab' : '',
     note => added_({ user: user, qty: 3, location: 'Cellar', bin: 'J-5', wine: {
       name: 'Quinta do Vesuvio Vintage Port', producer: 'Quinta do Vesuvio (Symington)', vintage: 1990,
@@ -803,7 +814,7 @@ function stocktake_(preview) {
       notes: 'Found during stocktake 26 Dec 2026; not on any previous list. Drinking window is an estimate from old tasting notes',
     } }, note + 'New wine'));
 
-  step('#21', "Churchill's Vintage Port (half): vintage 2018 → 2016",
+  if (!g4) step('#21', "Churchill's Vintage Port (half): vintage 2018 → 2016",
     () => {
       const w = table_('Wines').rows.find(x => x.wine_id === 'W276');
       return !w ? 'W276 is missing' : Number(w.vintage) !== 2018 ? 'its vintage is ' + w.vintage : '';
@@ -814,7 +825,7 @@ function stocktake_(preview) {
       appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 vintage "2018" → "2016"' });
     });
 
-  step('#22', "Churchill's Vintage Port 2016 (half): drink by 2041 → 2046",
+  if (!g4) step('#22', "Churchill's Vintage Port 2016 (half): drink by 2041 → 2046",
     () => {
       const w = table_('Wines').rows.find(x => x.wine_id === 'W276');
       return !w ? 'W276 is missing' : Number(w.drink_to) !== 2041 ? 'its drink_to is ' + w.drink_to : '';
@@ -826,6 +837,7 @@ function stocktake_(preview) {
       appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 drink_to "2041" → "2046"' });
     });
 
+  if (!g4) Logger.log('HELD BACK until Eric has looked at G-4 (run applyStocktakeG4 afterwards): changes #' + STOCKTAKE_G4.join(', #'));
   Logger.log((preview ? 'PREVIEW – nothing has been changed. Would do ' : 'DONE ') + done.length + ':\n' + done.join('\n'));
   if (already.length) Logger.log('Already done earlier, left alone: ' + already.length + '\n' + already.join('\n'));
   Logger.log(skipped.length ? 'SKIPPED – for Eric to look at:\n' + skipped.join('\n') : 'Nothing was skipped.');
