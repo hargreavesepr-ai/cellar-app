@@ -242,7 +242,7 @@ The walls in walking order from the door:
   - Below that, four corner bins in two rows: G-5, H-5, G-6 and H-6.
 - **Right wall** (about 1642 mm): a worktop at about 842 mm, with columns I–L in rows 5–6 underneath. Column I is at the far end and column L nearest the door.
   - Above the worktop (added by Dad, Dec 2026): four peg columns, `I-Pegs` to `L-Pegs`, each 6 sets of pegs × 2 bottles, 75cl only.
-  - On the worktop: `Trays`, movable magnum trays holding 3 magnums each.
+  - On the worktop: `Trays`, two movable magnum trays holding 3 magnums each (Eric, 26 Dec 2026).
 
 Rows run 1 (top, about 2.1 m) down to 6 (floor), each about 360 mm tall, with an overall height of about 2262 mm. Read any dimensions not given here from the drawing.
 

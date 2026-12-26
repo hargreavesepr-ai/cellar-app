@@ -613,7 +613,7 @@ function pegColumn(T, group, bin, bottles, kit, placed) {
   }
 }
 
-/** The movable magnum trays on the worktop: 3 magnums each, leaning back. */
+/** The movable magnum trays on the worktop: 3 magnums each, leaning back. Any more stand beside them. */
 function magnumTrays(T, group, bin, bottles, kit, placed) {
   const r = ROOM.right, trays = Math.max(1, Math.round(Number(bin.capacity_75cl) / 6)), w = 0.36;
   for (let t = 0; t < trays; t++) {
@@ -636,6 +636,18 @@ function magnumTrays(T, group, bin, bottles, kit, placed) {
       addLabel(T, group, m, b.wine, kit);
     }
   }
+  standingMagnums(T, group, bottles.slice(trays * 3), r.farZ - 0.26 - trays * (w + 0.04) + w / 2 - 0.05, kit, placed);
+}
+
+/** Magnums that don't fit in the trays, standing on the worktop next to the last one. */
+function standingMagnums(T, group, bottles, startZ, kit, placed) {
+  const r = ROOM.right;
+  bottles.forEach((b, i) => {
+    const m = new T.Matrix4().makeRotationY(Math.PI / 2).scale(new T.Vector3(1.25, 1.12, 1.25));
+    m.setPosition(X(ROOM.width - 0.1), r.worktop + 0.037, startZ - i * 0.115);
+    placed.push({ m, wine: b.wine });
+    addLabel(T, group, m, b.wine, kit);
+  });
 }
 
 /** A paper label with the wine's own name on it. */

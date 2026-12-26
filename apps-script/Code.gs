@@ -712,9 +712,9 @@ const STOCKTAKE_BINS = ['I', 'J', 'K', 'L'].map(c => ({
   height: 'Above the worktop (≈0.95–2.1 m)', default_group: 'Drinking soon / overflow',
   note: (c === 'I' ? '6 sets of pegs × 2 bottles, ' : '') + 'above ' + c + '-5/' + c + '-6. 75cl only',
 })).concat([{
-  bin: 'Trays', wall: 'Right', row: '', col: '', kind: 'Magnum trays (movable)', capacity_75cl: 18,
+  bin: 'Trays', wall: 'Right', row: '', col: '', kind: 'Magnum trays (movable)', capacity_75cl: 12,
   height: 'On the worktop (≈0.85 m)', default_group: 'Magnums',
-  note: '3 magnums per tray, Velcro bottoms. Capacity assumes 3 trays – Eric to confirm the number of trays',
+  note: '2 trays, 3 magnums each, Velcro bottoms',
 }]);
 
 /** The numbered changes in the handover: [number, wine_id, bottles, from bin, to bin]. No "to" = remove them all. */
@@ -799,7 +799,8 @@ function stocktake_(preview) {
     note => added_({ user: user, qty: 3, location: 'Cellar', bin: 'J-5', wine: {
       name: 'Quinta do Vesuvio Vintage Port', producer: 'Quinta do Vesuvio (Symington)', vintage: 1990,
       region: 'Douro', country: 'Portugal', colour: 'Fortified', group: 'Vintage port', size_cl: 75, shape: 'Bordeaux',
-      notes: 'Found during stocktake 26 Dec 2026; not on any previous list',
+      drink_from: 2015, drink_to: 2035,
+      notes: 'Found during stocktake 26 Dec 2026; not on any previous list. Drinking window is an estimate from old tasting notes',
     } }, note + 'New wine'));
 
   step('#21', "Churchill's Vintage Port (half): vintage 2018 → 2016",
@@ -811,6 +812,18 @@ function stocktake_(preview) {
       const t = table_('Wines');
       setCell_(t, t.rows.find(x => x.wine_id === 'W276'), 'vintage', 2016);
       appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 vintage "2018" → "2016"' });
+    });
+
+  step('#22', "Churchill's Vintage Port 2016 (half): drink by 2041 → 2046",
+    () => {
+      const w = table_('Wines').rows.find(x => x.wine_id === 'W276');
+      return !w ? 'W276 is missing' : Number(w.drink_to) !== 2041 ? 'its drink_to is ' + w.drink_to : '';
+    },
+    note => {
+      const t = table_('Wines'), w = t.rows.find(x => x.wine_id === 'W276');
+      setCell_(t, w, 'drink_to', 2046);
+      setCell_(t, w, 'notes', [w.notes, 'Drinking window reviewed Dec 2026 for the 2016 vintage (estimate)'].filter(Boolean).join('; '));
+      appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 drink_to "2041" → "2046"' });
     });
 
   Logger.log((preview ? 'PREVIEW – nothing has been changed. Would do ' : 'DONE ') + done.length + ':\n' + done.join('\n'));
