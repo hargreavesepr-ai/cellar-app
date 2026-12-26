@@ -1,13 +1,13 @@
 // "Show as list": every bin, wall by wall, in the order you walk past them.
 
 import { app } from '../app.js';
-import { binContents, binCategory, freeSpace, describeBin, bottles, binPos, CATEGORY_WORDS } from '../rules.js';
+import { binContents, binCategory, freeSpace, describeBin, bottles, binPos, specialKind, CATEGORY_WORDS } from '../rules.js';
 import { esc, show, on, go, topBar } from '../ui.js';
 
 const WALLS = [
   ['Left', 'Left wall'],
   ['End', 'End wall'],
-  ['Right', 'Right wall (under the worktop)'],
+  ['Right', 'Right wall'],
 ];
 
 export function binsScreen() {
@@ -17,6 +17,8 @@ export function binsScreen() {
       .filter(b => b.wall === wall)
       .sort((a, b) => {
         const pa = binPos(a), pb = binPos(b);
+        const order = b => ['', 'trays', 'pegs'].indexOf(specialKind(b));   // bins, then trays, then pegs
+        if (order(a) !== order(b)) return order(a) - order(b);
         return wall === 'Right'
           ? pb.col - pa.col || pa.rowIdx - pb.rowIdx                     // nearest the door first
           : pa.col - pb.col || pa.rowIdx - pb.rowIdx;

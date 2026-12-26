@@ -419,6 +419,9 @@ select.search { appearance: none; -webkit-appearance: none; background-image: no
   text-align: center;
 }
 .tile-cell { display: flex; min-width: 0; container-type: inline-size; }
+.wall-right { gap: 5px 4px; padding: 6px; }          /* four columns: every bit of width counts on a phone */
+.tile-code { white-space: nowrap; }
+.on-worktop { padding-bottom: 12px; border-bottom: 12px solid #8a7a69; border-radius: 4px; margin-bottom: 4px; }   /* the trays sit on the worktop */
 
 /* readiness colours: pale fill + strong edge, with the words in the legend */
 .cat-soon     { --cat-fill: #e4f2e5; --cat-line: var(--soon); }
@@ -462,6 +465,8 @@ select.search { appearance: none; -webkit-appearance: none; background-image: no
   .tile-wine, .tile-more { display: none; }
 }
 @container (max-width: 84px) {
+  .tile { padding: 6px 3px 6px 5px; border-left-width: 4px; }
+  .tile-code { font-size: 1.05rem; }
   .tile-word { display: none; }
 }
 

@@ -11,7 +11,7 @@ import { app, setState } from '../app.js';
 import * as store from '../store.js';
 import {
   wineTitle, wineByline, readinessCode, READINESS_WORDS, describeBin, sumQty, bottles,
-  normaliseBinCode, binExample, newStyleCodes, freeSpace, slotFor, placeWords, suggestBins,
+  normaliseBinCode, binExample, newStyleCodes, binWarning, placeWords, suggestBins,
 } from '../rules.js';
 import { esc, show, on, go, busyButton, messageBox } from '../ui.js';
 import { starsHtml, day } from './ratings.js';
@@ -61,8 +61,8 @@ function afterBinChosen(wine) {
     flow.error = `${flow.qty === 1 ? 'It is' : 'They are'} already in bin ${flow.toBin}.`;
     return;
   }
-  const needed = flow.qty * slotFor(wine, app.data.settings);
-  flow.step = needed > freeSpace(flow.toBin, app.data) ? 'full' : 'confirm';
+  flow.warning = binWarning(flow.toBin, wine, flow.qty, app.data);
+  flow.step = flow.warning ? 'full' : 'confirm';
 }
 
 function draw(wineId) {
@@ -228,7 +228,7 @@ function flowHtml(wine, rows) {
         <button class="btn btn-primary btn-huge js-pick-map">Choose on the map</button>
         <label class="field-label" for="to-bin">Or type the bin code, for example ${binExample(app.data.bins)}</label>
         <input id="to-bin" class="search bin-input" type="text" autocomplete="off" autocorrect="off"
-               autocapitalize="characters" spellcheck="false" maxlength="4" enterkeyhint="done"
+               autocapitalize="characters" spellcheck="false" maxlength="8" enterkeyhint="done"
                value="${esc(flow.toBin)}">
         ${error}
         <button class="btn btn-go js-check-bin">${flow.action === 'arrived' ? 'Put' : 'Move'} ${esc(bottles(flow.qty))} in this bin</button>
@@ -237,13 +237,14 @@ function flowHtml(wine, rows) {
   }
 
   const verb = flow.action === 'arrived' ? 'Put' : 'Move';
+  const into = flow.action === 'arrived' ? 'in' : 'to';
   if (flow.step === 'confirm') {
     return `
       <section class="step">
-        <h2>${verb} ${esc(bottles(flow.qty))} ${esc(from)} in ${esc(flow.toBin)}?</h2>
+        <h2>${verb} ${esc(bottles(flow.qty))} ${esc(from)} ${into} ${esc(flow.toBin)}?</h2>
         <p>${esc(describeBin(flow.toBin, app.data.binsByCode))}</p>
         ${error}
-        <button class="btn btn-go js-save">Yes, ${verb.toLowerCase()} ${flow.qty === 1 ? 'it' : 'them'} in ${esc(flow.toBin)}</button>
+        <button class="btn btn-go js-save">Yes, ${verb.toLowerCase()} ${flow.qty === 1 ? 'it' : 'them'} ${into} ${esc(flow.toBin)}</button>
         <button class="btn btn-secondary js-other-bin">No, choose another bin</button>
       </section>`;
   }
@@ -251,7 +252,7 @@ function flowHtml(wine, rows) {
   if (flow.step === 'full') {
     return `
       <section class="step">
-        ${messageBox(`Bin ${flow.toBin} looks full – put ${flow.qty === 1 ? 'it' : 'them'} there anyway?`, 'warn')}
+        ${messageBox(flow.warning, 'warn')}
         ${error}
         <button class="btn btn-go js-save">Yes, put ${flow.qty === 1 ? 'it' : 'them'} in ${esc(flow.toBin)}</button>
         <button class="btn btn-secondary js-other-bin">No, choose another bin</button>
@@ -352,7 +353,7 @@ function bindFlow(wine, rows) {
     const first = flow.action === 'arrived' ? suggestBins(wine, flow.qty, app.data)[0] : null;
     app.pick = {
       wineId: wine.wine_id, title: wineTitle(wine), qty: flow.qty, fromBin,
-      needed: flow.qty * slotFor(wine, app.data.settings), flow, chosen: '',
+      flow, chosen: '',
     };
     app.mapView = '';
     if (first) app.mapBin = first.bin;            // open the map on the wall of the best suggestion

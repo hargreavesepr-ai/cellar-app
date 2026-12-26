@@ -127,10 +127,10 @@ function sentToStorage_(body) {
 }
 
 /** Takes qty from one stock row and adds it to the same wine at another place, logging it. */
-function transfer_(body, from, toLocation, toBin, action) {
+function transfer_(body, from, toLocation, toBin, action, note) {
   const qty = checkQty_(body.qty);
   if (qty > Number(from.qty)) throw new Error('Only ' + from.qty + ' left' + (from.bin ? ' in bin ' + from.bin : '') + '.');
-  if (toLocation === from.location && toBin === String(from.bin || '').toUpperCase()) {
+  if (toLocation === from.location && toBin.toUpperCase() === String(from.bin || '').toUpperCase()) {
     throw new Error('It is already in bin ' + toBin + '.');
   }
   // Add first, then take away: taking away may delete the old row.
@@ -139,13 +139,13 @@ function transfer_(body, from, toLocation, toBin, action) {
   const logId = appendLog_({
     user: body.user, action: action, wine_id: from.wine_id, qty: qty,
     from_location: from.location, from_bin: from.bin || '', to_location: toLocation, to_bin: toBin,
-    note: from.delivery_due ? 'Was due ' + from.delivery_due : '',
+    note: [note, from.delivery_due ? 'Was due ' + from.delivery_due : ''].filter(Boolean).join('; '),
   });
   return { log_id: logId };
 }
 
 /** Added (admin): a new purchase of an existing wine, or a brand-new wine. */
-function added_(body) {
+function added_(body, logNote) {
   const qty = checkQty_(body.qty);
   const location = String(body.location || '');
   if (['Cellar', 'Reserves', 'En Barrique'].indexOf(location) === -1) throw new Error('Choose where the wine is going.');
@@ -162,7 +162,7 @@ function added_(body) {
   addStock_(wineId, location, bin, qty, body.user,
     location === 'En Barrique' ? { delivery_due: String(body.delivery_due || '') } : {});
   const logId = appendLog_({
-    user: body.user, action: 'added', wine_id: wineId, qty: qty, to_location: location, to_bin: bin, note: note,
+    user: body.user, action: 'added', wine_id: wineId, qty: qty, to_location: location, to_bin: bin, note: logNote || note,
   });
   return { log_id: logId, wine_id: wineId };
 }
@@ -186,13 +186,13 @@ function addWine_(w) {
     price_paid: price, currency: price === '' ? '' : '£', price_covers_bottles: price === '' ? '' : 1,
     price_per_bottle_gbp: price,
     price_per_75cl_gbp: price === '' ? '' : Math.round(price * 75 / size * 100) / 100,
-    notes: 'Added in the app ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd MMM yyyy'),
+    notes: w.notes || 'Added in the app ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'd MMM yyyy'),
   });
   return wineId;
 }
 
 /** Adjusted (admin): set a stock row to the counted number. 0 removes the row. */
-function adjusted_(body) {
+function adjusted_(body, logNote) {
   const row = findStockById_(body.stock_id);
   const newQty = Number(body.new_qty);
   if (!(newQty >= 0 && newQty === Math.round(newQty))) throw new Error('The count must be 0 or more.');
@@ -202,7 +202,7 @@ function adjusted_(body) {
   const logId = appendLog_({
     user: body.user, action: 'adjusted', wine_id: row.wine_id, qty: newQty - oldQty,
     to_location: row.location, to_bin: row.bin || '',
-    note: 'Count corrected from ' + oldQty + ' to ' + newQty + (row.delivery_due ? '; was due ' + row.delivery_due : ''),
+    note: (logNote ? logNote + '. ' : '') + 'Count corrected from ' + oldQty + ' to ' + newQty + (row.delivery_due ? '; was due ' + row.delivery_due : ''),
   });
   return { log_id: logId };
 }
@@ -341,13 +341,12 @@ function addStock_(wineId, location, bin, qty, user, extra) {
   }, extra || {}));
 }
 
-/** A real bin code from what was sent, e.g. " c4 " → "C4". */
+/** The bin's code as the Bins tab spells it, whatever the capitals: " d-3 " → "D-3", "i-pegs" → "I-Pegs". */
 function binCode_(bin) {
   const code = String(bin || '').trim().toUpperCase();
-  if (!table_('Bins').rows.some(r => String(r.bin).toUpperCase() === code)) {
-    throw new Error(code ? 'There is no bin called "' + code + '".' : 'Choose a bin first.');
-  }
-  return code;
+  const found = table_('Bins').rows.find(r => String(r.bin).toUpperCase() === code);
+  if (!found) throw new Error(code ? 'There is no bin called "' + code + '".' : 'Choose a bin first.');
+  return String(found.bin);
 }
 
 // ---------- Log helper ----------
@@ -579,14 +578,16 @@ function alertSections_() {
     .map(s => title(s.wine_id) + ' – ' + s.qty + ', due ' + s.delivery_due));
 
   // Bins over capacity
-  const used = {};
+  const used = {}, count = {};
   stock.filter(s => s.location === 'Cellar').forEach(s => {
     const w = wines[s.wine_id];
     const slot = Number(settings['slot_' + (w && w.shape)]) || 1;
     used[s.bin] = (used[s.bin] || 0) + Number(s.qty) * slot;
+    count[s.bin] = (count[s.bin] || 0) + Number(s.qty);
   });
   add('Bins over their estimated capacity', table_('Bins').rows
-    .filter(b => used[b.bin] > Number(b.capacity_75cl))
+    // over only if there are more bottles than it holds, or wide bottles need over 1 space extra
+    .filter(b => count[b.bin] > Number(b.capacity_75cl) || used[b.bin] > Number(b.capacity_75cl) + 1)
     .map(b => b.bin + ' – about ' + Math.round(used[b.bin]) + ' in a space for ' + b.capacity_75cl));
 
   add('Log rows marked as errors', table_('Log').rows
@@ -697,6 +698,130 @@ function renameCode_(code) {
   const m = String(code).toUpperCase().match(/^([A-F])(\d{1,2})$/);
   if (!m) throw new Error('Unexpected bin code "' + code + '" – nothing was changed.');
   return 'ABCDEFGHIJKL'.charAt(Number(m[2]) - 1) + '-' + ('ABCDEF'.indexOf(m[1]) + 1);
+}
+
+// =====================================================================
+// One-off: the wine room changes from the stocktake on 26 Dec 2026.
+// =====================================================================
+
+const STOCKTAKE = 'Stocktake 26 Dec 2026';
+
+/** Bins to add: pegs above the worktop and magnum trays on it. */
+const STOCKTAKE_BINS = ['I', 'J', 'K', 'L'].map(c => ({
+  bin: c + '-Pegs', wall: 'Right', row: '', col: c, kind: 'Peg column', capacity_75cl: 12,
+  height: 'Above the worktop (≈0.95–2.1 m)', default_group: 'Drinking soon / overflow',
+  note: (c === 'I' ? '6 sets of pegs × 2 bottles, ' : '') + 'above ' + c + '-5/' + c + '-6. 75cl only',
+})).concat([{
+  bin: 'Trays', wall: 'Right', row: '', col: '', kind: 'Magnum trays (movable)', capacity_75cl: 18,
+  height: 'On the worktop (≈0.85 m)', default_group: 'Magnums',
+  note: '3 magnums per tray, Velcro bottoms. Capacity assumes 3 trays – Eric to confirm the number of trays',
+}]);
+
+/** The numbered changes in the handover: [number, wine_id, bottles, from bin, to bin]. No "to" = remove them all. */
+const STOCKTAKE_CHANGES = [
+  [1, 'W058', 9, 'L-5', 'G-4'], [2, 'W137', 5, 'J-5', 'G-4'], [3, 'W030', 2, 'L-5', 'G-4'],
+  [4, 'W138', 1, 'K-5', 'J-5'], [5, 'W281', 1, 'J-6', 'K-6'], [6, 'W280', 2, 'I-6', 'J-6'],
+  [7, 'W274', 5, 'L-6', 'I-5'], [8, 'W276', 1, 'K-6', 'L-6'], [9, 'W288', 2, 'H-6', 'I-6'],
+  [10, 'W028', 7, 'L-5', 'K-5'], [11, 'W287', 6, 'H-1', 'G-6'],
+  [12, 'W213', 2, 'G-4', 'Trays'], [13, 'W213', 1, 'G-6', 'Trays'], [14, 'W214', 3, 'G-4', 'Trays'], [15, 'W217', 3, 'G-4', 'Trays'],
+  [16, 'W042', 6, 'B-3', 'B-5'], [17, 'W040', 1, 'B-2', 'A-2'], [18, 'W037', 1, 'B-2', 'A-5'],
+  [19, 'W068', 8, 'E-5', ''], [20, 'W122', 8, 'E-5', ''],
+];
+
+/** Lists what applyStocktake26Dec() would do, without changing anything. */
+function previewStocktake26Dec() { stocktake_(true); }
+
+/**
+ * Run from the editor (choose applyStocktake26Dec, press Run). It backs up first, then makes each
+ * change with the same functions the app uses, one Log row each. A change whose bottles aren't where
+ * the handover says is skipped and listed. Safe to run again: anything already logged is left alone.
+ */
+function applyStocktake26Dec() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    try { nightlyBackup(); Logger.log('Backup saved in Drive first.'); }
+    catch (err) { throw new Error('Could not make a backup first, so nothing was changed: ' + err.message); }
+    stocktake_(false);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function stocktake_(preview) {
+  const user = 'Eric';
+  const logged = table_('Log').rows.map(r => String(r.note || ''));
+  const done = [], skipped = [], already = [];
+  const wines = {};
+  table_('Wines').rows.forEach(w => { wines[w.wine_id] = w.name + (w.vintage ? ' ' + w.vintage : ''); });
+  const contents = () => {
+    const c = {};
+    table_('Stock').rows.filter(r => r.location === 'Cellar').forEach(r => { (c[r.bin] = c[r.bin] || []).push((wines[r.wine_id] || r.wine_id) + ' ×' + r.qty); });
+    return c;
+  };
+  const total = () => table_('Stock').rows.filter(r => r.location === 'Cellar').reduce((t, r) => t + Number(r.qty), 0);
+  const before = contents(), totalBefore = total();
+
+  // Each change has its own tag, e.g. "Stocktake 26 Dec 2026 #5:", so it can never be made twice.
+  const step = (tag, what, check, change) => {
+    const note = STOCKTAKE + ' ' + tag + ': ';
+    if (logged.some(n => n.indexOf(note) === 0)) { already.push(tag + ' ' + what); return; }
+    const problem = check();
+    if (problem) { skipped.push(tag + ' ' + what + ' – ' + problem); return; }
+    if (!preview) {
+      try { change(note); } catch (err) { skipped.push(tag + ' ' + what + ' – ' + err.message); return; }
+    }
+    done.push(tag + ' ' + what);
+  };
+
+  STOCKTAKE_BINS.forEach(b => step('A ' + b.bin, 'add bin ' + b.bin,
+    () => table_('Bins').rows.some(r => String(r.bin).toUpperCase() === b.bin.toUpperCase()) ? 'the bin is already there' : '',
+    note => { appendRow_(table_('Bins'), b); appendLog_({ user: user, action: 'sheet_edit', note: note + 'added bin ' + b.bin }); }));
+
+  STOCKTAKE_CHANGES.forEach(([n, id, qty, from, to]) => {
+    const row = () => findStock_(id, 'Cellar', from);
+    step('#' + n, (wines[id] || id) + ' ×' + qty + ', ' + from + ' → ' + (to || 'removed'),
+      () => {
+        const r = row(), have = r ? Number(r.qty) : 0;
+        if (have < qty) return from + ' holds ' + have;
+        if (!to && have !== qty) return from + ' holds ' + have + ', not ' + qty;
+        return '';
+      },
+      note => {
+        if (to) transfer_({ user: user, qty: qty }, row(), 'Cellar', binCode_(to), 'moved', note + from + ' → ' + to);
+        else adjusted_({ user: user, stock_id: row().stock_id, new_qty: 0 }, note + 'Missing at stocktake 26 Dec 2026');
+      });
+  });
+
+  step('D', 'new wine: Quinta do Vesuvio Vintage Port 1990 ×3 in J-5',
+    () => table_('Wines').rows.some(w => /vesuvio/i.test(w.name) && Number(w.vintage) === 1990 && Number(w.size_cl) === 75) ? 'it is already in the Wines tab' : '',
+    note => added_({ user: user, qty: 3, location: 'Cellar', bin: 'J-5', wine: {
+      name: 'Quinta do Vesuvio Vintage Port', producer: 'Quinta do Vesuvio (Symington)', vintage: 1990,
+      region: 'Douro', country: 'Portugal', colour: 'Fortified', group: 'Vintage port', size_cl: 75, shape: 'Bordeaux',
+      notes: 'Found during stocktake 26 Dec 2026; not on any previous list',
+    } }, note + 'New wine'));
+
+  step('#21', "Churchill's Vintage Port (half): vintage 2018 → 2016",
+    () => {
+      const w = table_('Wines').rows.find(x => x.wine_id === 'W276');
+      return !w ? 'W276 is missing' : Number(w.vintage) !== 2018 ? 'its vintage is ' + w.vintage : '';
+    },
+    note => {
+      const t = table_('Wines');
+      setCell_(t, t.rows.find(x => x.wine_id === 'W276'), 'vintage', 2016);
+      appendLog_({ user: user, action: 'sheet_edit', wine_id: 'W276', note: note + 'W276 vintage "2018" → "2016"' });
+    });
+
+  Logger.log((preview ? 'PREVIEW – nothing has been changed. Would do ' : 'DONE ') + done.length + ':\n' + done.join('\n'));
+  if (already.length) Logger.log('Already done earlier, left alone: ' + already.length + '\n' + already.join('\n'));
+  Logger.log(skipped.length ? 'SKIPPED – for Eric to look at:\n' + skipped.join('\n') : 'Nothing was skipped.');
+  if (preview) { Logger.log('Cellar total now: ' + totalBefore); return; }
+  table_('Wines').rows.forEach(w => { wines[w.wine_id] = w.name + (w.vintage ? ' ' + w.vintage : ''); });
+  const after = contents();
+  const bins = Object.keys(Object.assign({}, before, after)).filter(b => (before[b] || []).join() !== (after[b] || []).join()).sort();
+  Logger.log('BEFORE AND AFTER\n' + bins.map(b => b + '\n   before: ' + ((before[b] || []).join(', ') || 'empty') + '\n   after:  ' + ((after[b] || []).join(', ') || 'empty')).join('\n'));
+  Logger.log('Cellar total: ' + totalBefore + ' → ' + total());
 }
 
 // ---------- For Eric: run these from the editor ----------

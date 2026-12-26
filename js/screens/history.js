@@ -83,8 +83,8 @@ function sentence(r) {
     case 'moved':           return `${who} moved ${n} ${title} from ${r.from_bin} to ${r.to_bin}`;
     case 'arrived':         return `${n} ${title} arrived from ${place(r.from_location)} – ${who} put ${n === 1 ? 'it' : 'them'} in ${r.to_bin}`;
     case 'sent_to_storage': return `${who} recorded ${n} ${title} as sent from en barrique to reserves`;
-    case 'added':           return `${who} added ${n} ${title} to ${place(r.to_location, r.to_bin)}${r.note ? ` (${r.note.toLowerCase()})` : ''}`;
-    case 'adjusted':        return `${who} corrected the count of ${title} in ${place(r.to_location, r.to_bin)}: ${String(r.note || '').replace(/^Count corrected /, '')}`;
+    case 'added':           return `${who} added ${n} ${title} to ${place(r.to_location, r.to_bin)}${/new wine/i.test(r.note) ? ' (new wine)' : ''}`;
+    case 'adjusted':        return `${who} corrected the count of ${title} in ${place(r.to_location, r.to_bin)}: ${(String(r.note || '').match(/from \d+ to \d+/) || [''])[0]}`;
     case 'undo':            return `${who} undid a change to ${title}`;
     case 'sheet_edit':      return `${who} edited the Sheet: ${r.note || ''}`;
     default:                return `${who}: ${r.action} ${n} ${title}`;

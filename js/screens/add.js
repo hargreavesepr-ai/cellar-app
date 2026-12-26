@@ -165,7 +165,7 @@ function whereStep() {
         </button>`).join('') || `<p class="quiet">No ${esc(wine.group)} bin has room – type any bin.</p>`}
       <label class="field-label" for="bin">Or type the bin code</label>
       <input id="bin" class="search bin-input" type="text" autocapitalize="characters" autocomplete="off"
-             spellcheck="false" maxlength="4" value="${esc(draft.bin)}">` : ''}
+             spellcheck="false" maxlength="8" value="${esc(draft.bin)}">` : ''}
     ${draft.location === 'En Barrique' ? `
       <label class="field-label" for="due">When is it due? (for example: Summer 2027)</label>
       <input id="due" class="search" type="text" value="${esc(draft.due)}" autocomplete="off">` : ''}

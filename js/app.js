@@ -43,6 +43,7 @@ export const app = {
 /** Use a new state from the server (after a refresh or a change). */
 export function setState(state) {
   app.data = state ? prepare(state) : null;
+  window.dispatchEvent(new Event('cellar-data'));   // lets the 3D room redraw if it's on screen
 }
 
 // ---------- Choosing the screen ----------

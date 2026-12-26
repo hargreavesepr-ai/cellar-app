@@ -83,10 +83,23 @@ export function wallWords(bin, full = true) {
   }
 }
 
-/** "C4 – chest height, left wall, 4th bin from the door" */
+/**
+ * Storage on the right wall that isn't a numbered bin (Bins tab `kind`):
+ * 'pegs' = a peg column above the worktop, 'trays' = the magnum trays on it, '' = an ordinary bin.
+ */
+export function specialKind(bin) {
+  const kind = String((bin && bin.kind) || '');
+  if (/^peg column/i.test(kind)) return 'pegs';
+  if (/^magnum trays/i.test(kind)) return 'trays';
+  return '';
+}
+
+/** "D-3 – chest height, left wall, 4th bin from the door" */
 export function describeBin(code, binsByCode, full = true) {
   const bin = binsByCode[code];
   if (!bin) return code;
+  if (specialKind(bin) === 'pegs') return `${code} – pegs above the worktop, right wall`;
+  if (specialKind(bin) === 'trays') return `${code} – magnum trays on the worktop`;
   const parts = [heightWords(bin), wallWords(bin, full)].filter(Boolean);
   return parts.length ? `${code} – ${parts.join(', ')}` : code;
 }
@@ -121,6 +134,7 @@ export const colLetter = col => COLS[col - 1] || '';
 
 /** A bin's old-style code, for "(was C4)" while everyone gets used to the new ones. */
 export function oldCode(bin) {
+  if (specialKind(bin)) return '';                  // added after the rename, so it has no old code
   const { rowIdx, col } = binPos(bin);
   return `${OLD_ROWS[rowIdx]}${col}`;
 }
@@ -165,12 +179,13 @@ export const binExample = bins => (newStyleCodes(bins) ? 'D-3' : 'C4');
 export function normaliseBinCode(typed, bins) {
   const code = String(typed || '').trim()
     .replace(/^([A-Za-z])\s+(\d)$/, '$1-$2')         // "d 3" → "d-3": a space works as the dash
+    .replace(/^([A-Za-z])[\s–—-]*pegs?$/i, '$1-PEGS')  // "i pegs", "I peg" → "I-PEGS"
     .replace(/\s+/g, '').replace(/[–—]/g, '-').toUpperCase();
   if (!code) return '';
   if (bins.some(b => String(b.bin).toUpperCase() === code)) return bins.find(b => String(b.bin).toUpperCase() === code).bin;
   const pos = parseCode(code, !newStyleCodes(bins));
   if (!pos) return '';
-  const hit = bins.find(b => {
+  const hit = bins.filter(b => !specialKind(b)).find(b => {
     const p = binGridPlace(b);
     return pos.rowIdx + 1 >= p.row && pos.rowIdx + 1 <= p.rowEnd && pos.col >= p.col && pos.col <= p.colEnd;
   });
@@ -198,6 +213,30 @@ export function freeSpace(binCode, data) {
 
 export function slotFor(wine, settings) {
   return num(settings['slot_' + wine.shape]) ?? 1;
+}
+
+/**
+ * Would qty more bottles of this wine over-fill a bin? Only if there'd be more bottles than it
+ * holds, or wide bottles would need over 1 space more than it has. (6 Burgundy bottles count as
+ * 6.75 spaces but really do fit in a half bin for 6.)
+ */
+export function wouldOverfill(binCode, wine, qty, data) {
+  const bin = data.binsByCode[binCode];
+  if (!bin) return false;
+  const capacity = Number(bin.capacity_75cl);
+  const count = data.stock.filter(s => s.location === 'Cellar' && s.bin === binCode).reduce((t, s) => t + Number(s.qty), 0);
+  return count + qty > capacity || usedSpace(binCode, data) + qty * slotFor(wine, data.settings) > capacity + 1;
+}
+
+/** The question to ask before putting bottles in a bin that doesn't suit them, or '' if it's fine. */
+export function binWarning(binCode, wine, qty, data) {
+  const them = qty === 1 ? 'it' : 'them';
+  const bin = data.binsByCode[binCode];
+  if (specialKind(bin) === 'pegs' && Number(wine.size_cl) !== 75) {
+    const what = wine.shape === 'Magnum' ? 'Magnums' : wine.shape === 'Half' ? 'Half bottles' : 'Bottles this size';
+    return `${what} don't fit the pegs, which are for ordinary 75cl bottles – put ${them} on ${binCode} anyway?`;
+  }
+  return wouldOverfill(binCode, wine, qty, data) ? `Bin ${binCode} looks full – put ${them} there anyway?` : '';
 }
 
 // ---------- Preparing the data ----------
@@ -386,11 +425,12 @@ export function suggestBins(wine, qty, data, exclude = '') {
   const rows = readinessCode(wine, data.settings) === 'T' ? [5, 0, 4, 1, 2, 3] : [2, 3, 1, 4, 0, 5];
   const groups = b => String(b.default_group || '').split('/').map(s => s.trim());
   const holds = b => cellarRows(wine.wine_id, data).some(s => s.bin === b.bin);
+  const rank = b => (specialKind(b) ? 6 : rows.indexOf(binPos(b).rowIdx));   // pegs and trays after the bins
   return data.bins
     .filter(b => b.bin !== exclude && groups(b).includes(wine.group) && freeSpace(b.bin, data) >= needed)
     .sort((a, b) =>
       holds(b) - holds(a) ||
-      rows.indexOf(binPos(a).rowIdx) - rows.indexOf(binPos(b).rowIdx) ||
+      rank(a) - rank(b) ||
       freeSpace(b.bin, data) - freeSpace(a.bin, data))
     .slice(0, 3)
     .map(b => ({ bin: b.bin, free: freeSpace(b.bin, data), sameWine: holds(b) }));

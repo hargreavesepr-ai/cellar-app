@@ -6,7 +6,7 @@
 // the reverse. Everything here also works without the 3D picture.
 
 import { app } from '../app.js';
-import { binCategory, binContents, drinkCategory, CATEGORY_WORDS } from '../rules.js';
+import { binCategory, binContents, CATEGORY_WORDS } from '../rules.js';
 import { show, on, go, unionRect, reduceMotion } from '../ui.js';
 import { createRoom, webglAvailable } from '../room3d.js';
 import { currentWallViews } from './map.js';
@@ -25,7 +25,7 @@ export function roomScreen() {
     <div class="room-stage" id="room-stage">
       <p class="room-message" id="room-message">Setting up the room…</p>
     </div>
-    <p class="room-help">Tap a wall to look at it closely, or choose one here:</p>
+    <p class="room-help">The coloured strip under each bin shows what's ready. Tap a wall to look closely, or choose one:</p>
     <div class="segmented room-walls" role="group" aria-label="Walls">
       <button class="btn" data-wall="Left">Left wall</button>
       <button class="btn" data-wall="End">End wall</button>
@@ -78,10 +78,17 @@ async function draw(back) {
   }
 }
 
-/** One readiness colour per bottle in a bin (for the pin board and the magnum shelf). */
+// If the list is refreshed while the room is on screen, redraw its bottles.
+window.addEventListener('cellar-data', () => {
+  if (!room || busy || !app.data || location.hash !== '#/room') return;
+  room.setData(app.data.bins, code => binCategory(code, app.data) || 'unknown', binBottles);
+  roomData = app.data;
+});
+
+/** One entry per bottle in a bin, with its wine, so the 3D room can draw the right bottles. */
 function binBottles(code) {
   return binContents(code, app.data).flatMap(({ row, wine }) =>
-    Array(Number(row.qty)).fill(drinkCategory(wine, app.data.settings) || 'unknown'));
+    Array.from({ length: Number(row.qty) }, () => ({ wine })));
 }
 
 // ---------- Room → flat wall ----------
